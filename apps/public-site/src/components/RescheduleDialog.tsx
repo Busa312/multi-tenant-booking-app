@@ -109,11 +109,11 @@ export function RescheduleDialog({ visit, token, timezone, lastDate, locale, onC
           <p className="py-6 text-base-content/65">{t("booking.time.noSlots")}</p>
         ) : (
           <SlotGrid
-            slots={slots}
+            startAts={slots.map((slot) => slot.startAt)}
             selectedStartAt={startAt}
             timezone={timezone}
             locale={locale}
-            onPick={(picked) => setStartAt(picked.startAt)}
+            onPick={setStartAt}
             t={t}
           />
         )}

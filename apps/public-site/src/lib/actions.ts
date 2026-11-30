@@ -1,7 +1,7 @@
 "use server";
 
 import { ApiError } from "@booking/api-client";
-import type { OtpCooldownResponse, PublicProfessional, Visit, VisitPlace, VisitSlot } from "@booking/shared-types";
+import type { OtpCooldownResponse, PublicProfessional, StartFit, Visit, VisitPlace, VisitSlot } from "@booking/shared-types";
 import { getPublicApiClient } from "./api";
 
 export type ActionResult<T> = ({ ok: true } & T) | { ok: false; reason: FailureReason };
@@ -51,6 +51,39 @@ export async function fetchAvailability(
       professionalIds: request.professionalIds.map((id) => id ?? "any"),
     });
     return { ok: true, slots };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+export interface OpenStartsRequest {
+  date: string;
+  locationId?: string;
+  holdId?: string;
+  place?: VisitPlace;
+}
+
+// R640: booking by time first — when anything can start on the day
+export async function fetchOpenStarts(request: OpenStartsRequest): Promise<ActionResult<{ starts: string[] }>> {
+  try {
+    const starts = await getPublicApiClient().getOpenStarts(request);
+    return { ok: true, starts };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+export interface StartFitRequest extends OpenStartsRequest {
+  /** HH:mm on the salon's clock. */
+  time: string;
+  serviceIds: string[];
+}
+
+// R640: what still fits at the start chosen first
+export async function fetchStartFit(request: StartFitRequest): Promise<ActionResult<{ fit: StartFit }>> {
+  try {
+    const fit = await getPublicApiClient().getStartFit(request);
+    return { ok: true, fit };
   } catch (error) {
     return toFailure(error);
   }

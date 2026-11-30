@@ -144,6 +144,38 @@ export interface AvailabilityQuery {
   place?: VisitPlace;
 }
 
+/** R640: booking by time first — when anything at all can start on a day. */
+export interface OpenStartsQuery {
+  date: string;
+  // R150: that branch's professionals (plus those at every branch)
+  locationId?: string;
+  // R250: the asker's own hold, so the time they're holding stays on their list
+  holdId?: string;
+  // R630: omitted = at the business
+  place?: VisitPlace;
+}
+
+/** R640: what can still be booked at one chosen start, given the services picked so far. */
+export interface StartFitQuery {
+  date: string;
+  /** HH:mm on the salon's clock. */
+  time: string;
+  /** Picked so far, in order; may be empty. */
+  serviceIds: string[];
+  locationId?: string;
+  holdId?: string;
+  place?: VisitPlace;
+}
+
+export interface StartFit {
+  /** The services picked so far still fit at that start (true when none are picked). */
+  fits: boolean;
+  /** Services that could be added after them and still start then (none at the R210 limit). */
+  serviceIds: string[];
+  /** Professionals free to do all the picked services alone, starting then (none when nothing is picked). */
+  professionalIds: string[];
+}
+
 /** R250: hold the time just picked while the customer finishes booking. */
 export interface HoldSlotRequest {
   serviceIds: string[];

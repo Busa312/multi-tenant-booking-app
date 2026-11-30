@@ -51,7 +51,66 @@ export function professionalIdsFromSlot(slot: VisitSlot, serviceIds: readonly st
   );
 }
 
-export type BookingStepId = "place" | "services" | "location" | "professional" | "time" | "details" | "verify";
+export type BookingStepId = "place" | "start" | "services" | "professional" | "time" | "details" | "verify";
+
+/** R640: what the customer chooses first — what's done, who does it, or when. */
+export type BookingMode = "service" | "professional" | "time";
+
+/**
+ * The services bookable online where the visit will be: offered at the place
+ * (R630) and done by someone at the branch (R150/R240) — all of them before
+ * that's known. A home visit has no branch.
+ */
+export const bookableAt = <T extends { id: string; place: ServicePlace }>(
+  services: readonly T[],
+  professionals: readonly PublicProfessional[],
+  place: VisitPlace | null,
+  locationId: string | null = null,
+): T[] =>
+  services.filter(
+    (service) =>
+      (place === null || offeredAt(service.place, place)) &&
+      qualifiedFor(professionals, service.id, place === "customer" ? null : locationId).length > 0,
+  );
+
+/** R640: the people a customer can start with — anyone who performs something bookable there. */
+export const peopleOffering = (
+  services: readonly { id: string; place: ServicePlace }[],
+  professionals: readonly PublicProfessional[],
+  place: VisitPlace | null,
+  locationId: string | null,
+): PublicProfessional[] => {
+  const atBranch = place === "customer" ? null : locationId;
+  const bookable = bookableAt(services, professionals, place, atBranch);
+  return professionals.filter(
+    (professional) => worksAt(professional, atBranch) && bookable.some((service) => performs(professional, service.id)),
+  );
+};
+
+/**
+ * R640: the ways to start a booking that mean something here. By service is
+ * always one. By professional, when customers choose who serves them (R440)
+ * and there is more than one person to choose. By time, when there is
+ * something to choose after the time (a service or a person) — otherwise it is
+ * the same flow as by service. One way left means the step isn't asked.
+ */
+export function bookingModes(input: {
+  services: readonly { id: string; place: ServicePlace }[];
+  professionals: readonly PublicProfessional[];
+  place: VisitPlace | null;
+  locationId: string | null;
+  customersChooseProfessional: boolean;
+}): BookingMode[] {
+  const bookable = bookableAt(input.services, input.professionals, input.place, input.locationId);
+  const choosePerson =
+    input.customersChooseProfessional &&
+    peopleOffering(input.services, input.professionals, input.place, input.locationId).length > 1;
+  return [
+    "service",
+    ...(choosePerson ? (["professional"] as const) : []),
+    ...(bookable.length > 1 || choosePerson ? (["time"] as const) : []),
+  ];
+}
 
 /**
  * R440: the booking flow's steps, leaving out any with nothing to choose —
@@ -61,38 +120,62 @@ export type BookingStepId = "place" | "services" | "location" | "professional" |
  * can do it there. Before any service is picked, the professional step is
  * counted in if *some* service would need it, so the progress bar doesn't
  * grow a step the moment one is ticked.
+ *
+ * R640: the order follows what the customer starts with. By service (and
+ * before they've said): services, professional, time. By professional: the
+ * person, their services (left out when they do only one), time. By time:
+ * the start, services, professional.
+ *
+ * *Where?* comes first and is one step: the branch (R150) or the customer's
+ * address (R630), asked only when there's more than one of those.
  */
 export function bookingSteps(input: {
   services: readonly { id: string; place: ServicePlace }[];
   professionals: readonly PublicProfessional[];
   serviceIds: readonly string[];
   locationId: string | null;
-  /** More than one branch, and none preselected by a "Book at …" link. */
-  chooseLocation: boolean;
   customersChooseProfessional: boolean;
-  /** R630: the salon does something at the customer's address, so "Where?" comes first. */
-  asksPlace: boolean;
+  /** R150/R630: more than one branch, or the business and the customer's address — "Where?" comes first. */
+  asksWhere: boolean;
   /** R630: null until chosen. */
   place: VisitPlace | null;
+  /** R640: there's more than one way to start, so it's asked. */
+  asksMode: boolean;
+  /** R640: null until chosen. */
+  mode: BookingMode | null;
+  /** R640: the person chosen first, by professional. */
+  professionalId: string | null;
 }): BookingStepId[] {
   // R630: only what's offered where the visit will be
-  const offered = input.place ? input.services.filter((service) => offeredAt(service.place, input.place as VisitPlace)) : input.services;
-  const bookable = offered.filter((service) => isBookable(input.professionals, service.id));
+  const bookable = bookableAt(input.services, input.professionals, input.place, input.locationId);
   const considered = input.serviceIds.length > 0 ? input.serviceIds : bookable.map((service) => service.id);
   const realChoice =
     input.customersChooseProfessional &&
     considered.some((id) => qualifiedFor(input.professionals, id, input.locationId).length > 1);
+  const services = bookable.length === 1 ? [] : (["services"] as const);
+  const professional = realChoice ? (["professional"] as const) : [];
 
-  return [
-    ...(input.asksPlace ? (["place"] as const) : []),
-    ...(bookable.length === 1 ? [] : (["services"] as const)),
-    // R630: a home visit has no branch
-    ...(input.chooseLocation && input.place !== "customer" ? (["location"] as const) : []),
-    ...(realChoice ? (["professional"] as const) : []),
-    "time",
-    "details",
-    "verify",
+  const prefix: BookingStepId[] = [
+    ...(input.asksWhere ? (["place"] as const) : []),
+    ...(input.asksMode ? (["start"] as const) : []),
   ];
+  const suffix: BookingStepId[] = ["details", "verify"];
+
+  if (input.mode === "professional") {
+    const person = input.professionals.find((candidate) => candidate.id === input.professionalId);
+    const theirs = person ? bookable.filter((service) => performs(person, service.id)) : bookable;
+    return [
+      ...prefix,
+      "professional",
+      ...(theirs.length === 1 ? [] : (["services"] as const)),
+      "time",
+      ...suffix,
+    ];
+  }
+  if (input.mode === "time") {
+    return [...prefix, "time", ...services, ...professional, ...suffix];
+  }
+  return [...prefix, ...services, ...professional, "time", ...suffix];
 }
 
 /** R440: with one bookable service the flow skips choosing it — this is the one it picks. */

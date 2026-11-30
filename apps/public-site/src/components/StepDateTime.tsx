@@ -118,11 +118,14 @@ export function StepDateTime({
         <p className={STATUS_TEXT}>{t("booking.time.noSlots")}</p>
       ) : (
         <SlotGrid
-          slots={slots}
+          startAts={slots.map((slot) => slot.startAt)}
           selectedStartAt={draft.slot?.startAt ?? null}
           timezone={timezone}
           locale={locale}
-          onPick={onPickSlot}
+          onPick={(startAt) => {
+            const slot = slots.find((candidate) => candidate.startAt === startAt);
+            if (slot) onPickSlot(slot);
+          }}
           t={t}
         />
       )}

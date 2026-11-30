@@ -20,11 +20,30 @@ interface StepServicesProps {
   onNext: () => void;
   /** R630: back to "Where?", when it came first. */
   onBack?: () => void;
+  /** R640: replaces the usual hint — by time, it says what time the list fits. */
+  hint?: string;
+  /** R640: what's chosen no longer fits — shown above the list, and Next waits. */
+  warning?: string | null;
+  /** R640: the list is being re-checked against the chosen time; Next waits. */
+  pending?: boolean;
   t: Translate;
   text: (plain: string, i18n: unknown) => string;
 }
 
-export function StepServices({ services, categories, professionals, selectedIds, onChange, onNext, onBack, t, text }: StepServicesProps) {
+export function StepServices({
+  services,
+  categories,
+  professionals,
+  selectedIds,
+  onChange,
+  onNext,
+  onBack,
+  hint,
+  warning = null,
+  pending = false,
+  t,
+  text,
+}: StepServicesProps) {
   const atLimit = selectedIds.length >= MAX_SERVICES_PER_BOOKING;
 
   // Kept in the order picked: that's the order they'll be performed (R200).
@@ -62,9 +81,20 @@ export function StepServices({ services, categories, professionals, selectedIds,
   return (
     <section className={STEP}>
       <h2 className={STEP_HEADING}>{t("booking.services.heading")}</h2>
-      <p className={STEP_HINT}>{t("booking.services.hint")}</p>
+      <p className={STEP_HINT}>{hint ?? t("booking.services.hint")}</p>
 
-      {services.length === 0 ? (
+      {warning && (
+        <p className="alert alert-soft alert-warning" role="alert">
+          {warning}
+        </p>
+      )}
+
+      {services.length === 0 && pending ? (
+        <p className={STATUS_TEXT}>
+          <span className="loading loading-spinner loading-sm" aria-hidden="true" />
+          {t("booking.time.loading")}
+        </p>
+      ) : services.length === 0 ? (
         <p className={STATUS_TEXT}>{t("booking.services.empty")}</p>
       ) : (
         <div className={titled ? "divide-y divide-base-300 border-y border-base-300" : undefined}>
@@ -164,7 +194,7 @@ export function StepServices({ services, categories, professionals, selectedIds,
             })}
           </p>
         )}
-        <button type="button" className={`${BTN_NEXT} ml-auto`} onClick={onNext} disabled={selected.length === 0}>
+        <button type="button" className={`${BTN_NEXT} ml-auto`} onClick={onNext} disabled={selected.length === 0 || pending || warning !== null}>
           {t("common.next")}
         </button>
       </div>

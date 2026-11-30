@@ -1206,3 +1206,117 @@ describe("home visits", () => {
     });
   });
 });
+
+// R640: booking by time first — a start picked before the services
+describe("AvailabilityService — booking by time first", () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-08-05T00:00:00.000Z"));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // Open 09:00–12:00 Tbilisi (05:00–08:00Z). s1 (30 min) is Levan's, s2 (90 min) is Nino's.
+  // Levan is booked 09:00–10:00, Nino 10:30–12:00.
+  const timeFirst = (overrides: Overrides = {}) =>
+    setup({
+      services: [
+        { id: "s1", durationMinutes: 30 },
+        { id: "s2", durationMinutes: 90 },
+      ],
+      assignments: [
+        { professionalId: "p1", serviceId: "s1" },
+        { professionalId: "p2", serviceId: "s2" },
+      ],
+      professionals: [
+        { id: "p1", name: "Levan", isActive: true, locationId: null },
+        { id: "p2", name: "Nino", isActive: true, locationId: null },
+      ] as unknown as Overrides["professionals"],
+      appointments: [
+        { professionalId: "p1", startAt: new Date("2026-08-05T05:00:00.000Z"), endAt: new Date("2026-08-05T06:00:00.000Z") },
+        { professionalId: "p2", startAt: new Date("2026-08-05T06:30:00.000Z"), endAt: new Date("2026-08-05T08:00:00.000Z") },
+      ],
+      ...overrides,
+    });
+  const at = (time: string, serviceIds: string[] = []) => ({ date: WEDNESDAY, time, serviceIds });
+
+  it("offers every start at which some service can begin, and none at which nothing can", async () => {
+    const { service } = timeFirst();
+
+    const starts = await service.computeOpenStarts({ date: WEDNESDAY });
+
+    // 09:00 is Nino's 90 minutes; from 10:00 on, Levan's 30 — the last at 11:30
+    expect(starts[0]).toBe("2026-08-05T05:00:00.000Z");
+    expect(starts).not.toContain("2026-08-05T05:15:00.000Z");
+    expect(starts).toContain("2026-08-05T06:00:00.000Z");
+    expect(starts[starts.length - 1]).toBe("2026-08-05T07:30:00.000Z");
+  });
+
+  // R290
+  it("offers no starts past the salon's horizon", async () => {
+    const { service } = timeFirst({ advanceDays: 7 });
+
+    await expect(service.computeOpenStarts({ date: "2026-08-13" })).resolves.toEqual([]);
+  });
+
+  it("lists only the services that can start at the chosen time", async () => {
+    const { service } = timeFirst();
+
+    await expect(service.computeStartFit(at("09:00"))).resolves.toEqual({
+      fits: true,
+      serviceIds: ["s2"],
+      professionalIds: [],
+    });
+  });
+
+  it("adds a service only if the whole visit still fits back to back", async () => {
+    const { service } = timeFirst();
+
+    // Levan's 10:00–10:30, then Nino would need 10:30–12:00 — she's booked
+    const fit = await service.computeStartFit(at("10:00", ["s1"]));
+
+    expect(fit).toEqual({ fits: true, serviceIds: [], professionalIds: ["p1"] });
+  });
+
+  it("says when what was picked no longer fits at that time", async () => {
+    const { service } = timeFirst();
+
+    await expect(service.computeStartFit(at("09:00", ["s1"]))).resolves.toEqual({
+      fits: false,
+      serviceIds: [],
+      professionalIds: [],
+    });
+  });
+
+  it("names only the people free to do the whole visit then", async () => {
+    const { service } = timeFirst({
+      assignments: [
+        { professionalId: "p1", serviceId: "s1" },
+        { professionalId: "p2", serviceId: "s1" },
+        { professionalId: "p2", serviceId: "s2" },
+      ],
+    });
+
+    // At 09:00 Levan is booked; Nino is free
+    await expect(service.computeStartFit(at("09:00", ["s1"]))).resolves.toMatchObject({
+      fits: true,
+      professionalIds: ["p2"],
+    });
+  });
+
+  // R630: one visit, one place
+  it("refuses a picked service that isn't offered at the place", async () => {
+    const { service } = timeFirst();
+
+    await expect(service.computeStartFit({ ...at("10:00", ["s1"]), place: "customer" })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it("rejects a time that isn't HH:mm before opening a transaction", async () => {
+    const { service, prisma } = timeFirst();
+
+    await expect(service.computeStartFit(at("10am"))).rejects.toThrow(BadRequestException);
+    expect(prisma.forTenant).not.toHaveBeenCalled();
+  });
+});

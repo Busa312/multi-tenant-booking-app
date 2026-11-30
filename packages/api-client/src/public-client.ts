@@ -18,6 +18,9 @@ import type {
   Visit,
   VisitSlot,
   OpeningHours,
+  OpenStartsQuery,
+  StartFit,
+  StartFitQuery,
 } from "@booking/shared-types";
 import { HttpClient, type ApiClientOptions } from "./http";
 
@@ -71,6 +74,30 @@ export class PublicApiClient {
       ...(query.place === "customer" ? { place: query.place } : {}),
     });
     return this.http.get<VisitSlot[]>(`/public/availability?${params.toString()}`);
+  }
+
+  // R640: booking by time first — when anything can start on a day
+  getOpenStarts(query: OpenStartsQuery) {
+    const params = new URLSearchParams({
+      date: query.date,
+      ...(query.locationId ? { locationId: query.locationId } : {}),
+      ...(query.holdId ? { holdId: query.holdId } : {}),
+      ...(query.place === "customer" ? { place: query.place } : {}),
+    });
+    return this.http.get<string[]>(`/public/availability/starts?${params.toString()}`);
+  }
+
+  // R640: what still fits at the start chosen first
+  getStartFit(query: StartFitQuery) {
+    const params = new URLSearchParams({
+      date: query.date,
+      time: query.time,
+      ...(query.serviceIds.length > 0 ? { serviceIds: query.serviceIds.join(",") } : {}),
+      ...(query.locationId ? { locationId: query.locationId } : {}),
+      ...(query.holdId ? { holdId: query.holdId } : {}),
+      ...(query.place === "customer" ? { place: query.place } : {}),
+    });
+    return this.http.get<StartFit>(`/public/availability/at?${params.toString()}`);
   }
 
   // R250: hold the time just picked; 409 = someone else got it first

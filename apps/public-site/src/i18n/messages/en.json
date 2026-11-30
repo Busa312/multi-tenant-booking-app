@@ -35,12 +35,12 @@
     "stepOf": "Step {current} of {total}",
     "steps": {
       "services": "Services",
-      "location": "Location",
       "professional": "Who with",
       "time": "Date & time",
       "details": "Your details",
       "verify": "Confirm",
-      "place": "Where"
+      "place": "Where",
+      "start": "Start"
     },
     "services": {
       "heading": "What would you like booked?",
@@ -147,6 +147,22 @@
       "customerHint": "We come to you.",
       "customerFeeHint": "We come to you. Home-visit fee: {fee}.",
       "customerSomeFeeHint": "We come to you. A home-visit fee of {fee} applies to some services."
+    },
+    "start": {
+      "heading": "How would you like to book?",
+      "hint": "Start with what matters most to you.",
+      "service": "Choose a service",
+      "serviceHint": "Pick what you'd like done, then a time.",
+      "professional": "Choose a specialist",
+      "professionalHint": "Pick who you'd like to see, then what and when.",
+      "time": "Choose a time",
+      "timeHint": "Pick when suits you, then see what fits.",
+      "timeFirstHint": "Pick a day and a start time. Next you'll see what can be booked then.",
+      "servicesAt": "Showing what can start at {time}.",
+      "noLongerFits": "What you've picked doesn't fit at that time any more. Remove a service, or go back and pick another time.",
+      "professionalFirstHint": "Your whole visit will be with them.",
+      "freeAt": "Showing who's free at {time}.",
+      "nobody": "Nobody here can be booked online right now."
     }
   },
   "manage": {

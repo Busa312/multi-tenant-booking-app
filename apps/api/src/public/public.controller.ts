@@ -2,6 +2,9 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Ser
 import { ApiBody, ApiForbiddenResponse, ApiOkResponse, ApiParam, ApiQuery, ApiTags, ApiTooManyRequestsResponse } from "@nestjs/swagger";
 import type {
   AvailabilityQuery,
+  OpenStartsQuery,
+  StartFit,
+  StartFitQuery,
   CreateAppointmentRequest,
   CreateAppointmentResponse,
   HoldSlotRequest,
@@ -58,6 +61,7 @@ import {
   VerifyPhoneResponseDto,
   VisitDto,
   VisitSlotDto,
+  StartFitDto,
 } from "../common/dto.js";
 import { AvailabilityService } from "../booking/availability.service.js";
 import { hashToken } from "../booking/magic-link.js";
@@ -224,6 +228,54 @@ export class PublicController {
       date: query.date,
       holdId: parseHoldId(query.holdId),
       // R630
+      place: parseVisitPlace(query.place),
+    });
+  }
+
+  /**
+   * R640: booking by time first — the start times on a day at which at least
+   * one service can be booked. What fits a chosen start: `availability/at`.
+   */
+  @Get("availability/starts")
+  @ApiQuery({ name: "date", description: "YYYY-MM-DD, in tenant timezone" })
+  @ApiQuery({ name: "locationId", required: false, description: "R150: narrows to that branch's professionals" })
+  @ApiQuery({ name: "place", required: false, description: 'R630: "customer" for a home visit; omitted = at the business' })
+  @ApiQuery({ name: "holdId", required: false, description: "R250: the asker's own hold, so its time stays listed" })
+  @ApiOkResponse({ type: [String], description: "ISO instants, in order" })
+  // R330: runs the planner for every service — rate-limited like availability
+  @RateLimit({ name: "availability", ...LIMIT_READ })
+  getOpenStarts(@Query() query: OpenStartsQuery): Promise<string[]> {
+    return this.availability.computeOpenStarts({
+      date: query.date,
+      locationId: query.locationId,
+      holdId: parseHoldId(query.holdId) ?? undefined,
+      place: parseVisitPlace(query.place),
+    });
+  }
+
+  /**
+   * R640: at a start chosen first, whether the services picked so far still
+   * fit, which could be added, and who could do them all then.
+   */
+  @Get("availability/at")
+  @ApiQuery({ name: "date", description: "YYYY-MM-DD, in tenant timezone" })
+  @ApiQuery({ name: "time", description: "HH:mm, in tenant timezone" })
+  @ApiQuery({ name: "serviceIds", required: false, description: "Comma-separated, picked so far, in order (R210: at most 5)" })
+  @ApiQuery({ name: "locationId", required: false, description: "R150: narrows to that branch's professionals" })
+  @ApiQuery({ name: "place", required: false, description: 'R630: "customer" for a home visit; omitted = at the business' })
+  @ApiQuery({ name: "holdId", required: false, description: "R250: the asker's own hold" })
+  @ApiOkResponse({ type: StartFitDto })
+  @RateLimit({ name: "availability", ...LIMIT_READ })
+  getStartFit(@Query() query: StartFitQuery): Promise<StartFit> {
+    // Positions matter (the order they're performed), so split by hand: nothing dropped or reordered.
+    const raw = query.serviceIds as unknown;
+    const serviceIds = typeof raw === "string" && raw.length > 0 ? raw.split(",").map((id) => id.trim()) : [];
+    return this.availability.computeStartFit({
+      date: query.date,
+      time: query.time,
+      serviceIds,
+      locationId: query.locationId,
+      holdId: parseHoldId(query.holdId) ?? undefined,
       place: parseVisitPlace(query.place),
     });
   }

@@ -591,6 +591,16 @@ export class VisitSlotDto {
   segments!: VisitSlotSegmentDto[];
 }
 
+/** R640: what can still be booked at a start chosen first. */
+export class StartFitDto {
+  @ApiProperty({ description: "The services picked so far still fit at that start (true when none are picked)" })
+  fits!: boolean;
+  @ApiProperty({ type: [String], description: "Services that could be added after them and still start then" })
+  serviceIds!: string[];
+  @ApiProperty({ type: [String], description: "Professionals free to do all the picked services alone, starting then" })
+  professionalIds!: string[];
+}
+
 export class HoldSlotRequestDto {
   @ApiProperty({ type: [String], description: "R210: one to five, in the order they'll be performed" })
   serviceIds!: string[];

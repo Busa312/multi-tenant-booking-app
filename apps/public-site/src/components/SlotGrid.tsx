@@ -1,16 +1,15 @@
 "use client";
 
-import type { VisitSlot } from "@booking/shared-types";
 import type { Translate } from "@/i18n/locales";
 import { formatTime, wallClock } from "@/lib/tenant-time";
 
 interface SlotGridProps {
-  /** One per bookable start time — the API already returns at most one plan per start. */
-  slots: VisitSlot[];
+  /** Bookable start times (ISO instants), one per button. */
+  startAts: string[];
   selectedStartAt: string | null;
   timezone: string;
   locale: string;
-  onPick: (slot: VisitSlot) => void;
+  onPick: (startAt: string) => void;
   t: Translate;
 }
 
@@ -26,18 +25,18 @@ const GROUP_FROM = 9;
 
 // Times grouped under morning / afternoon / evening, so a full day of slots
 // reads as three short lists rather than one wall of buttons.
-export function SlotGrid({ slots, selectedStartAt, timezone, locale, onPick, t }: SlotGridProps) {
+export function SlotGrid({ startAts, selectedStartAt, timezone, locale, onPick, t }: SlotGridProps) {
   const grouped = PARTS.map((part, index) => {
     const from = PARTS[index - 1]?.before ?? 0;
     return {
       key: part.key,
-      slots: slots.filter((slot) => {
-        const hour = Number(wallClock(slot.startAt, timezone).slice(0, 2));
+      startAts: startAts.filter((startAt) => {
+        const hour = Number(wallClock(startAt, timezone).slice(0, 2));
         return hour >= from && hour < part.before;
       }),
     };
-  }).filter((group) => group.slots.length > 0);
-  const labelled = slots.length >= GROUP_FROM && grouped.length > 1;
+  }).filter((group) => group.startAts.length > 0);
+  const labelled = startAts.length >= GROUP_FROM && grouped.length > 1;
 
   return (
     <div className="flex flex-col gap-4" role="radiogroup" aria-label={t("booking.time.heading")}>
@@ -45,16 +44,16 @@ export function SlotGrid({ slots, selectedStartAt, timezone, locale, onPick, t }
         <div key={group.key} className="flex flex-col gap-2">
           {labelled && <h3 className="text-sm font-semibold text-base-content/65">{t(`booking.time.${group.key}`)}</h3>}
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-            {group.slots.map((slot) => (
-              <li key={slot.startAt}>
+            {group.startAts.map((startAt) => (
+              <li key={startAt}>
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={slot.startAt === selectedStartAt}
+                  aria-checked={startAt === selectedStartAt}
                   className="btn w-full border-base-300 bg-base-100 font-medium tabular-nums hover:border-primary aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-content"
-                  onClick={() => onPick(slot)}
+                  onClick={() => onPick(startAt)}
                 >
-                  {formatTime(slot.startAt, timezone, locale)}
+                  {formatTime(startAt, timezone, locale)}
                 </button>
               </li>
             ))}
