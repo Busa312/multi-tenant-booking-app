@@ -1320,3 +1320,63 @@ describe("AvailabilityService — booking by time first", () => {
     expect(prisma.forTenant).not.toHaveBeenCalled();
   });
 });
+
+// "Anyone available" on a staff booking in the CMS (R450 for staff)
+describe("AvailabilityService.pickProfessionalAt", () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-08-05T00:00:00.000Z"));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // Open 09:00–12:00 Tbilisi. Both do s1; Levan is booked 09:00–10:00.
+  const twoPeople = (overrides: Overrides = {}) =>
+    setup({
+      assignments: [
+        { professionalId: "p1", serviceId: "s1" },
+        { professionalId: "p2", serviceId: "s1" },
+      ],
+      professionals: [
+        { id: "p1", name: "Levan", isActive: true, locationId: null },
+        { id: "p2", name: "Nino", isActive: true, locationId: null },
+      ] as unknown as Overrides["professionals"],
+      appointments: [
+        { professionalId: "p1", startAt: new Date("2026-08-05T05:00:00.000Z"), endAt: new Date("2026-08-05T06:00:00.000Z") },
+      ],
+      ...overrides,
+    });
+  const at = (time: string) => ({ serviceIds: ["s1"], locationId: null, date: WEDNESDAY, time });
+
+  it("gives the booking to someone free then", async () => {
+    const { service } = twoPeople();
+
+    await expect(service.pickProfessionalAt(at("09:00"))).resolves.toBe("p2");
+  });
+
+  it("prefers whoever has less of their day booked", async () => {
+    const { service } = twoPeople();
+
+    // Both are free at 10:00; Levan already has an hour booked
+    await expect(service.pickProfessionalAt(at("10:00"))).resolves.toBe("p2");
+  });
+
+  it("answers null when nobody who does it is free", async () => {
+    const { service } = twoPeople({
+      appointments: [
+        { professionalId: "p1", startAt: new Date("2026-08-05T05:00:00.000Z"), endAt: new Date("2026-08-05T06:00:00.000Z") },
+        { professionalId: "p2", startAt: new Date("2026-08-05T05:00:00.000Z"), endAt: new Date("2026-08-05T06:00:00.000Z") },
+      ],
+    });
+
+    await expect(service.pickProfessionalAt(at("09:00"))).resolves.toBeNull();
+  });
+
+  // Staff in the CMS aren't bound by the online booking rules
+  it("ignores the salon's minimum notice and booking horizon", async () => {
+    jest.setSystemTime(new Date("2026-08-05T05:00:00.000Z")); // 09:00 Tbilisi
+    const { service } = twoPeople({ noticeMinutes: 120, advanceDays: 0 });
+
+    await expect(service.pickProfessionalAt(at("09:15"))).resolves.toBe("p2");
+  });
+});

@@ -17,6 +17,7 @@ const chunks = {
   locations: () => import("./pages/Locations.js"),
   publicSite: () => import("./pages/PublicSiteSettings.js"),
   hours: () => import("./pages/Hours.js"),
+  bookingSettings: () => import("./pages/BookingSettings.js"),
   subscription: () => import("./pages/Subscription.js"),
   blockedNumbers: () => import("./pages/BlockedNumbers.js"),
   setup: () => import("./pages/Setup.js"),
@@ -36,6 +37,7 @@ const PublicSiteSettingsPage = lazy(() =>
   chunks.publicSite().then((m) => ({ default: m.PublicSiteSettingsPage })),
 );
 const HoursPage = lazy(() => chunks.hours().then((m) => ({ default: m.HoursPage })));
+const BookingSettingsPage = lazy(() => chunks.bookingSettings().then((m) => ({ default: m.BookingSettingsPage })));
 const SetupPage = lazy(() => chunks.setup().then((m) => ({ default: m.SetupPage })));
 const BlockedNumbersPage = lazy(() => chunks.blockedNumbers().then((m) => ({ default: m.BlockedNumbersPage })));
 const InstallPage = lazy(() => chunks.install().then((m) => ({ default: m.InstallPage })));
@@ -50,6 +52,7 @@ const NAV_CHUNKS = [
   chunks.locations,
   chunks.publicSite,
   chunks.hours,
+  chunks.bookingSettings,
   chunks.subscription,
   chunks.blockedNumbers,
   chunks.setup,
@@ -191,6 +194,16 @@ export function App() {
               <RequireAuth>
                 <RequireOwner>
                   <PublicSiteSettingsPage />
+                </RequireOwner>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/settings/booking"
+            element={
+              <RequireAuth>
+                <RequireOwner>
+                  <BookingSettingsPage />
                 </RequireOwner>
               </RequireAuth>
             }

@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MAX_SERVICES_PER_BOOKING, localized, localizedAddress, offeredAt } from "@booking/shared-types";
-import type { Location, PublicProfessional, Service, ServiceCategory, Visit, VisitPlace, VisitSlot } from "@booking/shared-types";
+import type {
+  Location,
+  OpeningHours,
+  PublicProfessional,
+  Service,
+  ServiceCategory,
+  Visit,
+  VisitPlace,
+  VisitSlot,
+} from "@booking/shared-types";
 import { translator, type Locale, type Messages } from "@/i18n/locales";
 import { fetchAvailability, fetchProfessionals, holdSlot, releaseHold, submitBooking, type FailureReason } from "@/lib/actions";
 import { addDays, formatInstant, todayInTimezone, wallClock } from "@/lib/tenant-time";
@@ -23,6 +32,7 @@ import {
   type BookingStepId,
 } from "@/lib/visit-booking";
 import { useStartFit } from "@/lib/useStartFit";
+import { firstOpenDay, isClosedOn } from "@/lib/opening-days";
 import { clearWizard, loadWizard, saveWizard, type CodeSent, type WizardState } from "@/lib/wizard-storage";
 import { StepProgress } from "./StepProgress";
 import { WizardRecap } from "./WizardRecap";
@@ -51,6 +61,8 @@ interface BookingWizardProps {
   timezone: string;
   /** R290: how many days ahead the salon takes online bookings. */
   maxAdvanceDays: number;
+  /** The weekly opening hours: closed days are greyed out, and the booking opens on the first open one. */
+  openingHours: OpeningHours[];
   /** R440: false = no professional step, and no names anywhere in the flow. */
   customersChooseProfessional: boolean;
   locale: Locale;
@@ -121,6 +133,7 @@ export function BookingWizard({
   preselectedLocationId,
   timezone,
   maxAdvanceDays,
+  openingHours,
   customersChooseProfessional,
   locale,
   defaultLocale,
@@ -195,6 +208,28 @@ export function BookingWizard({
   // R160: "book another" starts over in the language being read
   const bookHref = useLocaleHref()("/book");
 
+  // Which days the business is closed (by its hours; today once it has closed),
+  // and the first open one — where the booking opens, rather than on a today
+  // that has nothing left.
+  const today = todayInTimezone(timezone);
+  const lastDate = addDays(today, maxAdvanceDays);
+  const nowClock = wallClock(new Date().toISOString(), timezone);
+  const isClosed = useCallback(
+    (date: string) => isClosedOn(date, openingHours, today, nowClock),
+    [openingHours, today, nowClock],
+  );
+  const openingDay = () => firstOpenDay(today, lastDate, isClosed);
+  // Until the customer picks a day themselves, a day with no times at all moves on to the next open one
+  const [dayPicked, setDayPicked] = useState(false);
+  const autoDays = useRef(0);
+  const onNoTimes = () => {
+    if (dayPicked || autoDays.current >= 14) return;
+    const next = firstOpenDay(addDays(draft.date, 1), lastDate, isClosed);
+    if (next <= draft.date) return;
+    autoDays.current += 1;
+    update({ date: next, slot: null, startAt: null });
+  };
+
   const [stepIndex, setStepIndex] = useState(0);
   // Bumped when a saved draft is put back, so the service step starts over from
   // it (R510: the categories holding its services open).
@@ -217,7 +252,9 @@ export function BookingWizard({
       serviceIds,
       locationId: fixedPlace === "customer" ? null : defaultLocationId,
       professionalIds: serviceIds.map(() => null),
-      date: todayInTimezone(timezone),
+      date: firstOpenDay(todayInTimezone(timezone), addDays(todayInTimezone(timezone), maxAdvanceDays), (date) =>
+        isClosedOn(date, openingHours, todayInTimezone(timezone), wallClock(new Date().toISOString(), timezone)),
+      ),
       slot: null,
       hold: null,
     };
@@ -348,7 +385,7 @@ export function BookingWizard({
     let draft = d;
     // A day that has gone by: back to picking a time, from today.
     if (draft.date < todayInTimezone(timezone)) {
-      draft = { ...draft, date: todayInTimezone(timezone), slot: null, hold: null, startAt: null };
+      draft = { ...draft, date: openingDay(), slot: null, hold: null, startAt: null };
     }
     // Nothing past a choice not yet made — where, how to start, the person, the time
     const whereAnswered =
@@ -502,7 +539,7 @@ export function BookingWizard({
     setDraft((current) => ({ ...current, slot: null, hold: null, startAt: null }));
     setSlotTaken(true);
     setSlotsVersion((version) => version + 1);
-    setStepIndex(steps.indexOf("time"));
+    goTo(steps.indexOf("time"), "replace");
   };
 
   useEffect(() => {
@@ -536,8 +573,27 @@ export function BookingWizard({
   };
   const chosenStart = draft.slot?.startAt ?? (mode === "time" ? draft.startAt : null);
 
-  const goNext = () => setStepIndex((index) => Math.min(index + 1, steps.length - 1));
-  const goBack = () => setStepIndex((index) => Math.max(index - 1, 0));
+  // Each step is its own history entry (?step=…), so the phone's Back gesture
+  // goes back a step instead of off the page and out of the booking. Moving on
+  // pushes an entry; Back (ours or the browser's) pops one. `pendingNav` says
+  // how the next step change is written; the effect below does the writing,
+  // once the step it lands on is known.
+  const pendingNav = useRef<"push" | "replace" | null>("replace");
+  // The steps of the history entries this page has written, and which one is
+  // current. Kept here, not in history.state: Next's router rewrites that
+  // state (after a server action, say) and drops anything of ours.
+  const historyStack = useRef<BookingStepId[]>([]);
+  const historyPos = useRef(0);
+  const goTo = (index: number, how: "push" | "replace" = "push") => {
+    pendingNav.current = how;
+    setStepIndex(Math.max(0, index));
+  };
+  const goNext = () => goTo(Math.min(stepIndex + 1, steps.length - 1));
+  const goBack = () => {
+    // An entry of ours to go back to: let the browser do it, so its own Back agrees
+    if (historyPos.current > 0) window.history.back();
+    else goTo(stepIndex - 1, "replace");
+  };
 
   const confirm = async (
     collected: CustomerDetails,
@@ -570,7 +626,7 @@ export function BookingWizard({
 
       if (result.reason === "conflict") {
         update({ slot: null, ...(mode === "time" ? { startAt: null } : {}) });
-        setStepIndex(steps.indexOf("time"));
+        goTo(steps.indexOf("time"), "replace");
       }
       return;
     }
@@ -584,6 +640,71 @@ export function BookingWizard({
     // R410: lets the salon's own page react (say, thank the customer). No manage link: it is a credential.
     if (embedded) postToHost({ type: "booking-widget:booked", startAt: result.visit.startAt });
   };
+
+  // Writes the step into the URL and history after each change (see goTo)
+  const stepsRef = useRef(steps);
+  stepsRef.current = steps;
+  const confirmedRef = useRef(false);
+  confirmedRef.current = confirmation !== null;
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (confirmation) {
+      // Booked: the URL no longer names a step
+      if (url.searchParams.has("step")) {
+        url.searchParams.delete("step");
+        window.history.replaceState(null, "", url);
+      }
+      return;
+    }
+    const how = pendingNav.current;
+    pendingNav.current = null;
+    if (!how && url.searchParams.get("step") === step) return;
+    url.searchParams.set("step", step);
+    if (how === "push") {
+      historyPos.current += 1;
+      // Moving on from an earlier entry drops the ones ahead of it, as the browser does
+      historyStack.current = [...historyStack.current.slice(0, historyPos.current), step];
+      window.history.pushState(window.history.state, "", url);
+    } else {
+      historyStack.current[historyPos.current] = step;
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }, [step, stepIndex, confirmation]);
+
+  // The browser's Back and Forward: to the step that entry names
+  useEffect(() => {
+    const onPop = () => {
+      const named = new URLSearchParams(window.location.search).get("step") as BookingStepId | null;
+      if (!named || confirmedRef.current) return;
+      // Which of our entries this is: the one behind (Back), the one ahead (Forward), or wherever it is
+      const stack = historyStack.current;
+      const pos = historyPos.current;
+      historyPos.current =
+        stack[pos - 1] === named ? pos - 1 : stack[pos + 1] === named ? pos + 1 : Math.max(0, stack.lastIndexOf(named));
+      const index = stepsRef.current.indexOf(named);
+      pendingNav.current = null;
+      // A step the flow no longer has (an earlier choice changed it): the nearest before it
+      setStepIndex((current) => (index >= 0 ? index : Math.min(current, stepsRef.current.length - 1)));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Every step opens at its top — heading and progress in view — however far
+  // down the last tap was (a time low on the page, say)
+  const rootRef = useRef<HTMLDivElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    const top = rootRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: Math.max(0, window.scrollY + top - 96), behavior: reduce ? "auto" : "smooth" });
+    }
+  }, [stepIndex]);
 
   if (paused) {
     return <UnavailableNotice heading={t("booking.pausedHeading")} body={t("booking.pausedBody")} />;
@@ -617,18 +738,18 @@ export function BookingWizard({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={rootRef} className="flex flex-col gap-6">
       <h1 className="text-sm font-semibold text-primary">{t("booking.title")}</h1>
       <StepProgress
         steps={steps.map((id) => t(`booking.steps.${id}`))}
         current={stepIndex}
         label={t("booking.stepOf", { current: stepIndex + 1, total: steps.length })}
-        onSelect={setStepIndex}
+        onSelect={(index) => goTo(index)}
       />
 
       {/* What's been picked so far. The details step shows the full summary instead. */}
       {/* R440: also on a first step when the service was picked for the customer. */}
-      {step !== "services" && step !== "details" && (
+      {step !== "place" && step !== "services" && step !== "details" && (
         <WizardRecap
           label={t("booking.summary.heading")}
           items={[
@@ -795,6 +916,7 @@ export function BookingWizard({
             draft.startAt ? t("booking.start.freeAt", { time: formatInstant(draft.startAt, timezone, locale) }) : undefined
           }
           empty={t("booking.start.nobody")}
+          services={selectedServices}
           onSelect={(professionalId) =>
             update({ professionalIds: draft.serviceIds.map(() => professionalId), slot: null })
           }
@@ -827,10 +949,13 @@ export function BookingWizard({
           place={draft.place}
           holdId={draft.hold?.id ?? null}
           timezone={timezone}
-          lastDate={addDays(todayInTimezone(timezone), maxAdvanceDays)}
+          lastDate={lastDate}
           locale={locale}
+          isClosed={isClosed}
+          onNoTimes={onNoTimes}
           onPickDate={(date) => {
             setSlotTaken(false);
+            setDayPicked(true);
             const serviceIds = autoPicked();
             update({ date, startAt: null, serviceIds, professionalIds: serviceIds.map(() => null), slot: null });
           }}
@@ -853,10 +978,13 @@ export function BookingWizard({
         <StepDateTime
           draft={draft}
           timezone={timezone}
-          lastDate={addDays(todayInTimezone(timezone), maxAdvanceDays)}
+          lastDate={lastDate}
           locale={locale}
+          isClosed={isClosed}
+          onNoTimes={onNoTimes}
           onPickDate={(date) => {
             setSlotTaken(false);
+            setDayPicked(true);
             update({ date, slot: null });
           }}
           onPickSlot={(slot) => void pickSlot(slot)}
@@ -905,6 +1033,7 @@ export function BookingWizard({
           isBooking={isSubmitting}
           bookingError={submitError === "conflict" ? null : submitError}
           onBack={goBack}
+          onChangeNumber={goBack}
           t={t}
         />
       )}

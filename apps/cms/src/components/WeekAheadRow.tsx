@@ -16,13 +16,13 @@ export function WeekAheadRow({ day, isToday }: WeekAheadRowProps) {
 
   return (
     <li className="grid grid-cols-[4.5rem_minmax(0,1fr)_3rem] items-center gap-3 py-2 sm:grid-cols-[5.5rem_minmax(0,1fr)_3.5rem_5.5rem]">
-      <div className="truncate text-[13.5px] font-semibold">
+      <div className="truncate text-sm font-semibold">
         {/* The highlighter marks today, the same way it marks "next up". */}
         {isToday ? <span className="bg-accent px-1.5 py-0.5 text-accent-content">{dayLabel}</span> : dayLabel}
       </div>
 
       {share === null ? (
-        <div className="text-xs text-base-content/55">{t("dashboard.weekClosed")}</div>
+        <div className="text-sm text-base-content/70">{t("dashboard.weekClosed")}</div>
       ) : (
         <progress
           className="progress progress-primary h-2.5 rounded-none"
@@ -32,10 +32,10 @@ export function WeekAheadRow({ day, isToday }: WeekAheadRowProps) {
         />
       )}
 
-      <div className="text-right text-[13px] tabular-nums text-base-content/70">
+      <div className="text-right text-sm tabular-nums text-base-content/70">
         {share === null ? "" : formatPercent(share, lang)}
       </div>
-      <div className="hidden text-right text-[13px] tabular-nums text-base-content/60 sm:block">
+      <div className="hidden text-right text-sm tabular-nums text-base-content/70 sm:block">
         {t("dashboard.weekBooked", { count: day.bookings })}
       </div>
     </li>

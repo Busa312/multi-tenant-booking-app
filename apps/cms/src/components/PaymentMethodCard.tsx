@@ -35,7 +35,7 @@ export function PaymentMethodCard({ overview, busy, onUpdateCard }: PaymentMetho
           <Button variant="secondary" className="mt-4" icon="credit_card" disabled={busy} onClick={onUpdateCard}>
             {t("subscription.updateCard")}
           </Button>
-          <p className="mt-2 text-xs text-base-content/60">{t("subscription.updateCardHint")}</p>
+          <p className="mt-2 text-sm text-base-content/70">{t("subscription.updateCardHint")}</p>
         </>
       )}
     </Card>

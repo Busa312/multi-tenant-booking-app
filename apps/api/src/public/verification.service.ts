@@ -5,6 +5,7 @@ import { RedisService } from "../redis/redis.service.js";
 import { TenantContextService } from "../tenant/tenant-context.service.js";
 import { hashToken } from "../booking/magic-link.js";
 import { phoneKey } from "../common/phone-key.js";
+import { toSmsNumber } from "../notifications/sms-number.js";
 
 /**
  * Phone verification for public bookings: a one-time code proves the customer
@@ -135,11 +136,12 @@ export class VerificationService {
    * hourly allowance that respelling the number can't reset.
    */
   private normalize(phoneNumber: string): string {
-    const key = phoneKey(String(phoneNumber ?? ""));
-    if (key.length < 5) {
-      throw new BadRequestException("A valid phone number is required");
+    // A number a text can reach (a Georgian mobile, or one with its country
+    // code): "123" would pass a code screen that can never get its code.
+    if (toSmsNumber(String(phoneNumber ?? "")) === null) {
+      throw new BadRequestException({ code: "invalid_phone", message: "A valid phone number is required" });
     }
-    return hashToken(key);
+    return hashToken(phoneKey(String(phoneNumber)));
   }
 
   private codeKey(tenantId: string, phone: string): string {

@@ -12,6 +12,8 @@ interface BookingServiceRowProps {
   index: number;
   /** Hidden on the only row — a booking always has at least one service. */
   canRemove: boolean;
+  /** No service picked yet and one is required — outlined in red. */
+  invalid?: boolean;
   onChange: (serviceId: string) => void;
   onRemove: () => void;
 }
@@ -25,6 +27,7 @@ export function BookingServiceRow({
   value,
   index,
   canRemove,
+  invalid = false,
   onChange,
   onRemove,
 }: BookingServiceRowProps) {
@@ -40,6 +43,7 @@ export function BookingServiceRow({
         value={value}
         onChange={onChange}
         placeholder={t("bookings.servicePlaceholder")}
+        invalid={invalid}
         options={options.map((s) => ({
           value: s.id,
           label: t("bookings.serviceOption", {

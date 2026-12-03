@@ -46,20 +46,20 @@ export function AgendaList({ appointments, timezone }: AgendaListProps) {
             appointment.status === "cancelled" && "opacity-60",
           )}
         >
-          <div className="text-[13.5px] font-semibold whitespace-nowrap tabular-nums">{formatTimeLabel(appointment.startAt, timezone, lang)}</div>
+          <div className="text-sm font-semibold whitespace-nowrap tabular-nums">{formatTimeLabel(appointment.startAt, timezone, lang)}</div>
           <div className="min-w-0">
-            <div className="truncate text-[13.5px] font-semibold">{appointment.userName}</div>
-            <div className="truncate text-xs text-base-content/60">{serviceLabel(appointment, nameOf)}</div>
+            <div className="truncate text-sm font-semibold">{appointment.userName}</div>
+            <div className="truncate text-sm text-base-content/70">{serviceLabel(appointment, nameOf)}</div>
             {/* R630 */}
             <HomeVisitAddress appointment={appointment} compact />
             {appointment.notes && (
-              <div className="mt-0.5 line-clamp-2 text-xs text-base-content/60 italic">{appointment.notes}</div>
+              <div className="mt-0.5 line-clamp-2 text-sm text-base-content/70 italic">{appointment.notes}</div>
             )}
             {appointment.status === "booked" && <NoShowBadge history={appointment.noShowHistory} className="mt-1" />}
             {/* R610 */}
             <ConfirmedBadge appointment={appointment} className="mt-1 block" />
           </div>
-          <div className="hidden truncate text-[13px] text-base-content/60 sm:block">{appointment.professionalName ? nameOf(appointment.professionalName, appointment.professionalNameI18n) : t("bookings.anyProfessional")}</div>
+          <div className="hidden truncate text-sm text-base-content/70 sm:block">{appointment.professionalName ? nameOf(appointment.professionalName, appointment.professionalNameI18n) : t("bookings.anyProfessional")}</div>
           <div className="justify-self-end">
             <BookingStatusPill status={appointment.status} />
           </div>

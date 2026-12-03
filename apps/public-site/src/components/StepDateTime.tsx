@@ -18,6 +18,10 @@ interface StepDateTimeProps {
   lastDate: string;
   locale: string;
   onPickDate: (date: string) => void;
+  /** Days the business is closed — greyed out in the day picker. */
+  isClosed: (date: string) => boolean;
+  /** The day shown turned out to have no times at all (the wizard may move on to the next open day). */
+  onNoTimes: () => void;
   onPickSlot: (slot: VisitSlot) => void;
   /** R250: the hold on the picked time is still being taken; Continue waits. */
   isHolding: boolean;
@@ -39,6 +43,8 @@ export function StepDateTime({
   lastDate,
   locale,
   onPickDate,
+  isClosed,
+  onNoTimes,
   onPickSlot,
   isHolding,
   slotTaken,
@@ -82,11 +88,14 @@ export function StepDateTime({
     }).then((result) => {
       if (cancelled) return;
       setSlots(result.ok ? result.slots : []);
+      if (result.ok && result.slots.length === 0) onNoTimes();
     });
 
     return () => {
       cancelled = true;
     };
+    // onNoTimes is read when a day's times come back, not watched: a new one each render mustn't refetch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.serviceIds, draft.professionalIds, draft.locationId, draft.place, draft.date, slotsVersion]);
 
   return (
@@ -100,6 +109,7 @@ export function StepDateTime({
         timezone={timezone}
         locale={locale}
         onPick={onPickDate}
+        isClosed={isClosed}
         t={t}
       />
 

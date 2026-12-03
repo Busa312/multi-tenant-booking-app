@@ -36,17 +36,17 @@ export function AgendaNextUp({ appointment, timezone }: AgendaNextUpProps) {
 
       <div className="font-display text-5xl leading-none font-bold tabular-nums">
         {formatTimeLabel(appointment.startAt, timezone, lang)}
-        <span className="ml-1.5 font-sans text-base font-medium text-base-content/60">–{formatTimeLabel(appointment.endAt, timezone, lang)}</span>
+        <span className="ml-1.5 font-sans text-base font-medium text-base-content/70">–{formatTimeLabel(appointment.endAt, timezone, lang)}</span>
       </div>
 
       <div className="mt-2 text-base font-bold">{appointment.userName}</div>
 
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-        <span className="inline-flex items-center gap-1.5 text-[13px] text-base-content/65">
+        <span className="inline-flex items-center gap-1.5 text-sm text-base-content/70">
           <Icon name="design_services" size={16} />
           {serviceLabel(appointment, nameOf)}
         </span>
-        <span className="inline-flex items-center gap-1.5 text-[13px] text-base-content/65">
+        <span className="inline-flex items-center gap-1.5 text-sm text-base-content/70">
           <Icon name="person" size={16} />
           {appointment.professionalName ? nameOf(appointment.professionalName, appointment.professionalNameI18n) : t("bookings.anyProfessional")}
         </span>
@@ -58,7 +58,7 @@ export function AgendaNextUp({ appointment, timezone }: AgendaNextUpProps) {
       {/* What the desk was told when the booking was taken — in full here, since
           this is the appointment about to walk in. */}
       {appointment.notes && (
-        <p className="mt-3 border-t border-base-300 pt-2.5 text-[13px] whitespace-pre-line">{appointment.notes}</p>
+        <p className="mt-3 border-t border-base-300 pt-2.5 text-sm whitespace-pre-line">{appointment.notes}</p>
       )}
     </div>
   );

@@ -60,7 +60,7 @@ export function WeeklyScheduleEditor({
   return (
     <Card className="@container">
       <Eyebrow>{t("hours.weeklyTitle")}</Eyebrow>
-      <p className="mt-1 text-[13px] leading-relaxed text-base-content/60">
+      <p className="mt-1 text-sm leading-relaxed text-base-content/70">
         {scope === "organisation"
           ? t("hours.weeklySubtitleOrg")
           : t("hours.weeklySubtitlePro", { name: professionalName ?? "" })}

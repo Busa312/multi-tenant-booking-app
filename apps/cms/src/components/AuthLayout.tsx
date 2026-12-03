@@ -35,7 +35,7 @@ export function AuthLayout({ headline, artSub, title, subtitle, onSubmit, childr
     <>
       <Brand className="mb-8 lg:hidden" />
       <h1 className="font-display text-4xl leading-tight font-bold">{title}</h1>
-      <p className="mt-1.5 mb-7 text-base-content/60">{subtitle}</p>
+      <p className="mt-1.5 mb-7 text-base-content/70">{subtitle}</p>
     </>
   );
   return (

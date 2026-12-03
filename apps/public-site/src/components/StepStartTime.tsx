@@ -22,6 +22,10 @@ interface StepStartTimeProps {
   lastDate: string;
   locale: string;
   onPickDate: (date: string) => void;
+  /** Days the business is closed — greyed out in the day picker. */
+  isClosed: (date: string) => boolean;
+  /** The day shown turned out to have no times at all (the wizard may move on to the next open day). */
+  onNoTimes: () => void;
   onPickStart: (startAt: string) => void;
   /** R250: the time chosen went to someone else before it could be held. */
   slotTaken: boolean;
@@ -44,6 +48,8 @@ export function StepStartTime({
   lastDate,
   locale,
   onPickDate,
+  isClosed,
+  onNoTimes,
   onPickStart,
   slotTaken,
   slotsVersion,
@@ -64,6 +70,7 @@ export function StepStartTime({
     }).then((result) => {
       if (cancelled) return;
       setStarts(result.ok ? result.starts : []);
+      if (result.ok && result.starts.length === 0) onNoTimes();
     });
     return () => {
       cancelled = true;
@@ -84,6 +91,7 @@ export function StepStartTime({
         timezone={timezone}
         locale={locale}
         onPick={onPickDate}
+        isClosed={isClosed}
         t={t}
       />
 

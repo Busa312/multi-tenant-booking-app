@@ -5,9 +5,10 @@ import { MAX_SERVICES_PER_BOOKING, groupServices } from "@booking/shared-types";
 import type { PublicProfessional, Service, ServiceCategory } from "@booking/shared-types";
 import { priceText } from "@/lib/price";
 import type { Translate } from "@/i18n/locales";
-import { BTN_BACK, BTN_NEXT, FOOTER, OPTION_LIST, STATUS_TEXT, STEP, STEP_HEADING, STEP_HINT } from "@/lib/wizardClasses";
+import { BTN_BACK, BTN_NEXT, FOOTER, FOOTER_BUTTONS, FOOTER_STACK, OPTION_LIST, STATUS_TEXT, STEP, STEP_HEADING, STEP_HINT } from "@/lib/wizardClasses";
 import { isBookable } from "@/lib/visit-booking";
 import { DisclosureChevron } from "./DisclosureChevron";
+import { SelectionTotal } from "./SelectionTotal";
 
 interface StepServicesProps {
   services: Service[];
@@ -54,8 +55,6 @@ export function StepServices({
   const selected = selectedIds
     .map((id) => services.find((service) => service.id === id))
     .filter((service): service is Service => !!service);
-  const totalMinutes = selected.reduce((sum, service) => sum + service.durationMinutes, 0);
-  const totalPrice = selected.reduce((sum, service) => sum + Number(service.price), 0);
   // R510: under the salon's headings, when it has them
   const groups = groupServices(services, categories);
   const titled = groups.some((group) => group.category !== null);
@@ -180,23 +179,19 @@ export function StepServices({
       )}
 
       <div className={FOOTER}>
-        {onBack && (
-          <button type="button" className={BTN_BACK} onClick={onBack}>
-            {t("common.back")}
-          </button>
-        )}
-        {selected.length > 0 && (
-          <p className="text-sm font-semibold tabular-nums">
-            {t("booking.services.totalDuration", { count: totalMinutes })} ·{" "}
-            {t("booking.services.totalPrice", {
-              // R520: "from" if any of them is a starting price
-              price: priceText(t, totalPrice.toFixed(2), selected.some((service) => service.priceFrom)),
-            })}
-          </p>
-        )}
-        <button type="button" className={`${BTN_NEXT} ml-auto`} onClick={onNext} disabled={selected.length === 0 || pending || warning !== null}>
-          {t("common.next")}
-        </button>
+        <div className={FOOTER_STACK}>
+          <SelectionTotal services={selected} t={t} />
+          <div className={FOOTER_BUTTONS}>
+            {onBack && (
+              <button type="button" className={BTN_BACK} onClick={onBack}>
+                {t("common.back")}
+              </button>
+            )}
+            <button type="button" className={BTN_NEXT} onClick={onNext} disabled={selected.length === 0 || pending || warning !== null}>
+              {t("common.next")}
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );

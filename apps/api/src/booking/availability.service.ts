@@ -101,6 +101,8 @@ export interface VisitPlanInput {
    * calendar (R120).
    */
   keepExistingPairings?: boolean;
+  /** A staff booking in the CMS: not bound by the online rules (R280–R300). */
+  staff?: boolean;
 }
 
 export interface VisitSlotQuery {
@@ -122,6 +124,8 @@ interface DayInput {
   travelMinutes?: number;
   excludeVisitId?: string;
   excludeHoldId?: string | null;
+  /** A staff booking in the CMS: not bound by the online rules (R280–R300). */
+  staff?: boolean;
 }
 
 interface DayRules {
@@ -569,6 +573,46 @@ export class AvailabilityService {
     };
   }
 
+  /**
+   * "Anyone available" on a staff booking in the CMS: the qualified
+   * professional free for the whole booking at `time`, chosen as R450 chooses
+   * for customers (least of their day booked first). Null when nobody is —
+   * staff then pick someone, and may book over a clash (R60). The booking is
+   * one appointment, so one person does all its services. Staff aren't bound
+   * by the online rules (R280–R300).
+   */
+  async pickProfessionalAt(input: {
+    serviceIds: string[];
+    locationId: string | null;
+    date: string;
+    time: string;
+    place?: VisitPlace;
+  }): Promise<string | null> {
+    validateServiceIds(input.serviceIds);
+    let minutes: number;
+    try {
+      minutes = parseTimeOfDay(input.time);
+    } catch {
+      throw new BadRequestException("time must be HH:mm");
+    }
+    const { tenantId } = this.tenantContext.current;
+    const place = input.place ?? "business";
+
+    return this.prisma.forTenant(async (tx) => {
+      const lines = await resolveServiceLines(tx, tenantId, input.serviceIds);
+      assertOfferedAt(lines, place);
+      const { planner, timezone } = await this.loadVisitPlanner(tx, {
+        units: [{ durationMinutes: totalDurationMinutes(lines), serviceIds: input.serviceIds, professionalId: null }],
+        locationId: place === "customer" ? null : input.locationId,
+        date: input.date,
+        place,
+        staff: true,
+      });
+      const plan = planVisitAt(planner, zonedTimeToUtc(input.date, minutes, timezone).getTime());
+      return plan?.units[0]?.professionalId ?? null;
+    });
+  }
+
   /** Wire shape: units merged into the appointments they'll become (R200). */
   static toVisitSlots(plans: readonly PlannedVisit[], units: readonly VisitUnitSpec[]): VisitSlot[] {
     return plans.map((plan) => ({
@@ -590,17 +634,18 @@ export class AvailabilityService {
   private async loadVisitPlanner(
     tx: Prisma.TransactionClient,
     input: VisitPlanInput,
-  ): Promise<{ planner: PlannerInput; starts: number[]; noticeMs: number }> {
+  ): Promise<{ planner: PlannerInput; starts: number[]; noticeMs: number; timezone: string }> {
     const { tenantId } = this.tenantContext.current;
     const rules = await this.dayRules(tx, input);
+    const timezone = rules.timezone;
     if (!rules.open) {
-      return { planner: rules.base, starts: [], noticeMs: rules.noticeMs };
+      return { planner: rules.base, starts: [], noticeMs: rules.noticeMs, timezone };
     }
 
     const candidates = await this.visitCandidates(tx, tenantId, input);
     // R240: a unit nobody can perform means the visit can't be planned at all.
     if (candidates.some((list) => list.length === 0)) {
-      return { planner: rules.base, starts: [], noticeMs: rules.noticeMs };
+      return { planner: rules.base, starts: [], noticeMs: rules.noticeMs, timezone };
     }
 
     const day = await this.daySchedules(tx, rules, input, unique(candidates.flat()));
@@ -617,6 +662,7 @@ export class AvailabilityService {
       },
       starts: day.starts,
       noticeMs: rules.noticeMs,
+      timezone,
     };
   }
 
@@ -640,7 +686,8 @@ export class AvailabilityService {
     // the snapshot of a booking being moved
     const padMinutes = input.place === "customer" ? (input.travelMinutes ?? travelBufferMinutes) : 0;
 
-    const noticeMs = minBookingNoticeMinutes * 60_000;
+    // Staff in the CMS are bound by none of R280–R300
+    const noticeMs = input.staff ? 0 : minBookingNoticeMinutes * 60_000;
     // R290: nothing on a day past the salon's horizon (counted from today on its clock)
     const lastBookableDate = addDaysToDateString(zonedDateString(new Date(), timezone), maxBookingAdvanceDays);
     return {
@@ -648,7 +695,7 @@ export class AvailabilityService {
       timezone,
       noticeMs,
       padMinutes,
-      open: date <= lastBookableDate,
+      open: input.staff === true || date <= lastBookableDate,
       base: {
         units: [],
         schedules: new Map(),

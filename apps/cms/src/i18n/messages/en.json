@@ -43,7 +43,8 @@
     "subscription": "Subscription",
     "blockedNumbers": "Blocked numbers",
     "viewSite": "Open booking site",
-    "setup": "Setup guide"
+    "setup": "Setup guide",
+    "bookingSettings": "Booking settings"
   },
   "roles": {
     "owner": "Owner",
@@ -114,8 +115,6 @@
     "markMore": "Showing the oldest {shown} of {count}.",
     "markFailed": "Could not save that. Try again.",
     "weekTitle": "Next 7 days",
-    "weekSummary": "Bookings: {bookings}, {percent} of working time booked",
-    "weekSummaryNoHours": "Bookings: {bookings}, no working hours set",
     "weekHint": "Booked time against working hours, minus time off. Quiet days still have room to fill.",
     "weekHintOwn": "Your booked time against your working hours, minus time off.",
     "weekToday": "Today",
@@ -133,7 +132,7 @@
     "statNoShowsDetail": "{count} of {total} marked visits",
     "statNothingMarked": "Nothing marked yet",
     "statCancelled": "Cancellations",
-    "statCancelledDetail": "{count} of {total} appointments",
+    "statCancelledDetail": "{count} of {total} bookings",
     "statValue": "Completed value",
     "statValueAmount": "{amount} ₾",
     "statValueDetail": "{count} completed appointments",
@@ -146,7 +145,12 @@
     "riskTitle": "Worth a call",
     "riskCount": "{count} upcoming from customers who missed a visit",
     "riskHint": "Booked for the next 7 days. A call to confirm can save the slot.",
-    "riskMore": "Showing the next {shown} of {count}."
+    "riskMore": "Showing the next {shown} of {count}.",
+    "statBookingsDetail": "Not counting {count} cancelled",
+    "weekBookings": "{bookings} bookings in the next 7 days",
+    "weekBookingsOne": "1 booking in the next 7 days",
+    "weekShare": "{percent} of working time booked",
+    "weekNoHours": "No working hours set"
   },
   "bookings": {
     "title": "Bookings",
@@ -188,7 +192,6 @@
     "addService": "Add service",
     "removeService": "Remove service",
     "servicesSummary": "{count} services · {minutes} min · {price}",
-    "errNoServices": "Pick at least one service",
     "errDuplicateService": "That service is already on this booking",
     "noProfessionalForAll": "No professional performs all of the chosen services.",
     "professionalLabel": "Professional",
@@ -221,14 +224,12 @@
     "conflictNoProfessional": "This professional",
     "errLoad": "Could not load bookings",
     "errSlots": "Could not load open slots",
-    "errRequired": "Services, professional, date, time, name and phone number are all required",
     "errCreate": "Could not create this booking",
     "errReschedule": "Could not move this booking",
     "errStatus": "Could not update this booking's status",
     "errCancel": "Could not cancel this booking",
     "locationLabel": "Location",
     "locationPlaceholder": "Choose a location",
-    "errLocationRequired": "Choose a location.",
     "viewMonth": "Month",
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
@@ -240,18 +241,29 @@
     "confirmed": "Confirmed",
     "confirmedTitle": "The customer confirmed through their reminder link",
     "placeLabel": "Where",
-    "placeBusiness": "At your place",
+    "placeBusiness": "At the salon",
     "placeCustomer": "At the customer's address",
     "addressLabel": "Address",
     "addressPlaceholder": "Street and number",
     "addressDetailsLabel": "Flat, entrance, floor",
     "addressNoteLabel": "Note for the visit",
     "addressNotePlaceholder": "Gate code, parking, landmarks…",
-    "addressRequired": "Enter the customer's address.",
     "homeVisit": "Home visit",
     "openInMaps": "Open in Maps",
     "travelTime": "{count} min travel each way",
-    "homeVisitFee": "Home-visit fee: {amount}"
+    "homeVisitFee": "Home-visit fee: {amount}",
+    "fieldRequired": "Required",
+    "fieldTime": "Time",
+    "errMissing": "Still to fill in: {fields}.",
+    "addServiceFillRow": "Pick a service in the empty row first.",
+    "addServiceProfessional": "{name} doesn't do any other service. Choose another professional to add more.",
+    "addServiceProfessionalUnnamed": "The chosen professional doesn't do any other service.",
+    "addServiceAll": "Every service is already on this booking.",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening",
+    "anyoneAvailable": "Anyone available",
+    "errNobodyFree": "Nobody who does these services is free at that time. Choose a professional instead — you can still book over a clash."
   },
   "professionals": {
     "title": "Professionals",
@@ -348,7 +360,6 @@
     "errReactivate": "Could not reactivate this service",
     "errHasHistory": "This service has appointment history and can't be deleted",
     "addCategory": "Add category",
-    "addHere": "Add service",
     "allServices": "Services",
     "uncategorized": "Other services",
     "categoryNew": "Add category",
@@ -372,12 +383,13 @@
     "errCategorySave": "Could not save the category",
     "errReorder": "Could not change the order. Reload and try again.",
     "placeLabel": "Where it takes place",
-    "placeBusiness": "At your place",
+    "placeBusiness": "At the salon",
     "placeCustomer": "At the customer's address",
     "placeEither": "Either — the customer chooses",
     "placeHint": "Bookings already made keep their place.",
     "feeAppliesLabel": "Home-visit fee applies",
-    "feeAppliesHint": "The salon's fee from the booking rules, charged once per visit at the customer's address."
+    "feeAppliesHint": "The salon's fee from the booking rules, charged once per visit at the customer's address.",
+    "addToCategory": "Add to this category"
   },
   "hours": {
     "title": "Hours & time off",
@@ -439,7 +451,6 @@
     "gapMinutes": "Up to {count} min",
     "gapSaved": "Saved",
     "gapErr": "Couldn't save. Please try again.",
-    "policiesTitle": "Online booking rules",
     "policiesHint": "What customers can do on your booking site. You and your staff aren't limited by these in the CMS.",
     "chooseProfessionalLabel": "Customers choose who serves them",
     "chooseProfessionalHint": "Turn this off if customers book a service rather than a person — a car wash, say. Each booking then goes to whoever is free, spread evenly across your team, and the booking site doesn't show anyone's name. You still see who's assigned here.",
@@ -763,5 +774,13 @@
     "manualIntro": "Open your browser's menu and choose “Install app” or “Add to Home screen”. In Safari on a Mac: File → Add to Dock.",
     "manualOther": "Don't see it? Open this page in Chrome or Edge, or in Safari on an iPhone.",
     "forBusinesses": "The app is for businesses that already use {brand}: sign in with your work email."
+  },
+  "bookingSettings": {
+    "title": "Booking settings",
+    "subtitle": "What customers can do on your booking site, and the texts they get.",
+    "onlineTitle": "Online booking",
+    "remindersTitle": "Reminder texts",
+    "homeVisitsTitle": "Home visits",
+    "homeVisitsHint": "For services done at the customer's address."
   }
 }

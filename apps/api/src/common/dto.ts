@@ -445,7 +445,10 @@ export class VisitDto {
 export class CreateCmsAppointmentRequestDto {
   @ApiProperty({ type: [String], description: "One or more, in order; a service may appear only once" })
   serviceIds!: string[];
-  @ApiPropertyOptional({ description: "Required for owner; forced to their own for professional logins (R20)" })
+  @ApiPropertyOptional({
+    description:
+      'Required for owner — a professional id, or "any" for whoever is free then, chosen fairly (R450; 422 nobody_free when nobody is); forced to their own for professional logins (R20)',
+  })
   professionalId?: string;
   @ApiPropertyOptional({ description: "R150: required when the tenant has locations" }) locationId?: string;
   @ApiProperty({ example: "2026-08-03", description: "YYYY-MM-DD, tenant timezone" }) date!: string;
@@ -708,7 +711,7 @@ export class DashboardDayDto {
 export class DashboardPeriodDto {
   @ApiProperty({ description: "Visits not cancelled; a split visit counts once" }) bookings!: number;
   @ApiProperty({ description: "Of bookings, the ones the customer made online" }) onlineBookings!: number;
-  @ApiProperty({ description: "Appointments of every status" }) appointments!: number;
+  @ApiProperty({ description: "Every booking made, cancelled ones too: bookings + cancelled" }) bookingsMade!: number;
   @ApiProperty() completed!: number;
   @ApiProperty() noShows!: number;
   @ApiProperty() cancelled!: number;

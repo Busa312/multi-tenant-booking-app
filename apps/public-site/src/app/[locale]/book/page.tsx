@@ -48,6 +48,7 @@ export default async function BookPage({
       preselectedLocationId={data.preselectedLocationId}
       timezone={context.tenant.timezone}
       maxAdvanceDays={context.tenant.maxBookingAdvanceDays}
+      openingHours={data.openingHours}
       customersChooseProfessional={context.tenant.customersChooseProfessional}
       // R630
       salonName={context.tenant.name}

@@ -207,7 +207,7 @@ export function EditServiceModal({
           <Checkbox checked={priceFrom} onChange={setPriceFrom}>
             {t("services.priceFromLabel")}
           </Checkbox>
-          <p className="ml-7.5 text-[13px] text-base-content/60">
+          <p className="ml-7.5 text-sm text-base-content/70">
             {t("services.priceFromHint", { price: price.trim() || "15" })}
           </p>
         </div>
@@ -231,12 +231,12 @@ export function EditServiceModal({
             <Checkbox checked={homeVisitFeeApplies} onChange={setHomeVisitFeeApplies}>
               {t("services.feeAppliesLabel")}
             </Checkbox>
-            <p className="ml-7.5 text-[13px] text-base-content/60">{t("services.feeAppliesHint")}</p>
+            <p className="ml-7.5 text-sm text-base-content/70">{t("services.feeAppliesHint")}</p>
           </div>
         )}
 
         <GroupLabel>{t("services.performedBy")}</GroupLabel>
-        {assignable.length === 0 && <p className="mb-3 text-[13px] text-base-content/60">{t("services.noProfessionalsCreated")}</p>}
+        {assignable.length === 0 && <p className="mb-3 text-sm text-base-content/70">{t("services.noProfessionalsCreated")}</p>}
         {assignable.length > 0 && (
           <div className="mb-1.5 rounded-field border border-base-300 px-3 py-1.5">
             {assignable.map((p) => (
@@ -248,7 +248,7 @@ export function EditServiceModal({
           </div>
         )}
         {assignable.length > 0 && professionalIds.length === 0 && (
-          <p className="mt-2 mb-3 text-[13px] text-base-content/60">{t("services.noneAssignedHint")}</p>
+          <p className="mt-2 mb-3 text-sm text-base-content/70">{t("services.noneAssignedHint")}</p>
         )}
 
         {error && <Alert>{error}</Alert>}

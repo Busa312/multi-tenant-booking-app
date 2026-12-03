@@ -23,7 +23,7 @@ export function NoShowRiskCard({ appointments, count, timezone }: NoShowRiskCard
     <Card>
       <Eyebrow>{t("dashboard.riskTitle")}</Eyebrow>
       <div className="mt-0.5 font-display text-2xl leading-tight font-bold">{t("dashboard.riskCount", { count })}</div>
-      <p className="mt-1 text-sm text-base-content/60">{t("dashboard.riskHint")}</p>
+      <p className="mt-1 text-sm text-base-content/70">{t("dashboard.riskHint")}</p>
 
       <ul className="mt-2 divide-y divide-base-300">
         {appointments.map((appointment) => (
@@ -32,7 +32,7 @@ export function NoShowRiskCard({ appointments, count, timezone }: NoShowRiskCard
       </ul>
 
       {count > appointments.length && (
-        <p className="mt-2 text-xs text-base-content/55">{t("dashboard.riskMore", { shown: appointments.length, count })}</p>
+        <p className="mt-2 text-sm text-base-content/70">{t("dashboard.riskMore", { shown: appointments.length, count })}</p>
       )}
     </Card>
   );

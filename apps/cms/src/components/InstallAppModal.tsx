@@ -25,7 +25,7 @@ export function InstallAppModal({ onClose }: InstallAppModalProps) {
       <div className="mb-4">
         <IosInstallSteps />
       </div>
-      <p className="text-sm text-base-content/60">{t("push.installNote")}</p>
+      <p className="text-sm text-base-content/70">{t("push.installNote")}</p>
     </Modal>
   );
 }

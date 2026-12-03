@@ -21,7 +21,10 @@ interface BookingsDayTableProps {
   actionsFor: (appointment: AppointmentSummary) => ActionMenuItem[];
 }
 
-const COLUMNS = "110px 1.4fr 1.3fr 1fr 110px 60px";
+// Text columns may shrink (minmax(0, …)) so the row fits a laptop screen
+// instead of running off it. Fixed widths elsewhere: each row is its own grid,
+// so a content-sized column wouldn't line up with the header.
+const COLUMNS = "72px minmax(0,1.4fr) minmax(0,1.3fr) minmax(0,1fr) 124px 40px";
 // A full day at a busy salon runs past one screen; a pager appears beyond this.
 const PAGE_SIZE = 15;
 
@@ -36,7 +39,7 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
 
   return (
     <div className="overflow-x-auto">
-      <Table className="min-w-[840px]">
+      <Table className="min-w-[680px]">
         <TableHead columns={COLUMNS}>
           <div>{t("bookings.colTime")}</div>
           <div>{t("bookings.colCustomer")}</div>
@@ -52,13 +55,13 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
             // R90: cancelled rows stay visible as history, just visibly out of play.
             className={appointment.status === "cancelled" ? "opacity-60" : undefined}
           >
-            <div className="text-[13.5px] font-semibold tabular-nums">
+            <div className="text-sm font-semibold tabular-nums">
               {formatTimeLabel(appointment.startAt, timezone, lang)}
-              <span className="block font-normal text-base-content/55">{formatTimeLabel(appointment.endAt, timezone, lang)}</span>
+              <span className="block font-normal text-base-content/70">{formatTimeLabel(appointment.endAt, timezone, lang)}</span>
             </div>
             <div>
               <div className="font-semibold">{appointment.userName}</div>
-              <div className="mt-0.5 text-xs text-base-content/60">{formatPhone(appointment.phoneNumber)}</div>
+              <div className="mt-0.5 text-sm text-base-content/70">{formatPhone(appointment.phoneNumber)}</div>
               <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
                 <ConfirmedBadge appointment={appointment} />
                 <BlockedBadge blocked={appointment.phoneBlocked} />
@@ -66,14 +69,14 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
               </div>
               {/* R630 */}
               <HomeVisitAddress appointment={appointment} className="mt-1" />
-              {appointment.notes && <div className="mt-1 line-clamp-2 text-xs text-base-content/60 italic">{appointment.notes}</div>}
+              {appointment.notes && <div className="mt-1 line-clamp-2 text-sm text-base-content/70 italic">{appointment.notes}</div>}
             </div>
             <div>
-              <div className="text-[13.5px]">{serviceLabel(appointment, nameOf)}</div>
-              <div className="mt-0.5 text-xs text-base-content/60">{/* R520 */}
+              <div className="text-sm">{serviceLabel(appointment, nameOf)}</div>
+              <div className="mt-0.5 text-sm text-base-content/70">{/* R520 */}
                 {priceLabel(t, appointment.price, appointment.services.some((line) => line.priceFrom))}</div>
             </div>
-            <div className="text-[13.5px]">{appointment.professionalName ? nameOf(appointment.professionalName, appointment.professionalNameI18n) : t("bookings.anyProfessional")}</div>
+            <div className="text-sm">{appointment.professionalName ? nameOf(appointment.professionalName, appointment.professionalNameI18n) : t("bookings.anyProfessional")}</div>
             <div>
               <BookingStatusPill status={appointment.status} />
             </div>

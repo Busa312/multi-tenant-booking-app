@@ -238,10 +238,14 @@ export interface DashboardPeriod {
   bookings: number;
   /** Of `bookings`, the ones the customer made online (no staff author). */
   onlineBookings: number;
-  /** Appointments (segments), all statuses: the cancellation rate's denominator. */
-  appointments: number;
+  /**
+   * Every booking made for the period, cancelled ones too: `bookings` plus
+   * `cancelled`. The cancellation rate's denominator.
+   */
+  bookingsMade: number;
   completed: number;
   noShows: number;
+  /** Bookings cancelled outright — every part of the visit cancelled. Counted like `bookings`. */
   cancelled: number;
   /** Clients (by phone) whose first non-cancelled appointment falls in this period. */
   newClients: number;
@@ -275,6 +279,7 @@ export interface DashboardSummary {
 export interface CreateCmsAppointmentRequest {
   serviceIds: string[];
 
+  /** A professional id, or "any": whoever qualified is free then, chosen fairly (R450). */
   professionalId?: string;
   // R150: required when the tenant has locations
   locationId?: string;

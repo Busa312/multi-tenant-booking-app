@@ -27,11 +27,12 @@ export function WeekAheadCard({ days, isOwnOnly }: WeekAheadCardProps) {
     <Card>
       <Eyebrow>{t("dashboard.weekTitle")}</Eyebrow>
       <div className="mt-0.5 font-display text-2xl leading-tight font-bold">
-        {share === null
-          ? t("dashboard.weekSummaryNoHours", { bookings })
-          : t("dashboard.weekSummary", { bookings, percent: formatPercent(share, lang) })}
+        {t(bookings === 1 ? "dashboard.weekBookingsOne" : "dashboard.weekBookings", { bookings })}
       </div>
-      <p className="mt-1 text-sm text-base-content/60">{t(isOwnOnly ? "dashboard.weekHintOwn" : "dashboard.weekHint")}</p>
+      <p className="mt-1 text-sm font-medium">
+        {share === null ? t("dashboard.weekNoHours") : t("dashboard.weekShare", { percent: formatPercent(share, lang) })}
+      </p>
+      <p className="mt-1 text-sm text-base-content/70">{t(isOwnOnly ? "dashboard.weekHintOwn" : "dashboard.weekHint")}</p>
 
       <ul className="mt-3 divide-y divide-base-300">
         {days.map((day, index) => (

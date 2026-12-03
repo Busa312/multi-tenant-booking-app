@@ -15,18 +15,19 @@ interface PeriodStatProps {
 const TONE: Record<StatChangeTone, string> = {
   good: "text-success",
   bad: "text-error",
-  neutral: "text-base-content/60",
+  neutral: "text-base-content/70",
 };
 
 /** One daisyUI `stat` inside a `stats` group. */
 export function PeriodStat({ title, value, detail, change }: PeriodStatProps) {
   return (
     <div className="stat">
-      <div className="stat-title">{title}</div>
+      {/* daisyUI's stat title and description are 12px at 60%: written larger and darker here, to be read */}
+      <div className="text-sm font-medium text-base-content/70">{title}</div>
       <div className="stat-value font-display font-bold tabular-nums">{value}</div>
-      {detail && <div className="stat-desc">{detail}</div>}
+      {detail && <div className="mt-1 text-sm text-base-content/70">{detail}</div>}
       {change && (
-        <div className="stat-desc">
+        <div className="mt-0.5 text-sm">
           <span className={cx("font-semibold", TONE[change.tone])}>{change.text}</span>
         </div>
       )}

@@ -31,7 +31,11 @@ export function StepStart({ modes, selected, onSelect, onNext, onBack, t }: Step
               role="radio"
               aria-checked={mode === selected}
               className={OPTION_CARD}
-              onClick={() => onSelect(mode)}
+              onClick={() => {
+                // One tap: the step's only choice, so picking moves on
+                onSelect(mode);
+                onNext();
+              }}
             >
               <span className="font-semibold">{t(`booking.start.${mode}`)}</span>
               <span className="text-sm text-base-content/65">{t(`booking.start.${mode}Hint`)}</span>

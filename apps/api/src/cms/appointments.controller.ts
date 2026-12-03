@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  UnprocessableEntityException,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -50,6 +51,7 @@ import {
 } from "../common/dto.js";
 import { AvailabilityService } from "../booking/availability.service.js";
 import { BookingService } from "../booking/booking.service.js";
+import { ANY_PROFESSIONAL } from "../booking/visit.service.js";
 import { parseVisitPlace } from "../booking/service-place.js";
 
 @ApiTags("cms-appointments")
@@ -138,9 +140,25 @@ export class AppointmentsController {
     if (professionalScope && body.professionalId && body.professionalId !== professionalScope) {
       throw new ForbiddenException("professional logins may only book into their own calendar");
     }
-    const professionalId = professionalScope ?? body.professionalId ?? null;
+    let professionalId = professionalScope ?? body.professionalId ?? null;
     if (professionalId === null) {
       throw new BadRequestException("professionalId is required");
+    }
+    // "Anyone available": whoever is free then, chosen fairly (R450)
+    if (professionalId === ANY_PROFESSIONAL) {
+      professionalId = await this.availability.pickProfessionalAt({
+        serviceIds: body.serviceIds ?? [],
+        locationId: body.locationId ?? null,
+        date: body.date,
+        time: body.time,
+        place: parseVisitPlace(body.place),
+      });
+      if (professionalId === null) {
+        throw new UnprocessableEntityException({
+          code: "nobody_free",
+          message: "Nobody who does these services is free at that time — choose a professional",
+        });
+      }
     }
 
     const { appointment } = await this.booking.create({

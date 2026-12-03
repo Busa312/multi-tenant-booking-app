@@ -12,18 +12,26 @@ interface HomeAddressFieldsProps {
   onChange: (next: HomeAddress) => void;
   /** Keeps ids unique when two forms could share a page. */
   idPrefix: string;
+  /** The street address is required and still empty — outlined, with a note under it. */
+  addressInvalid?: boolean;
 }
 
 // R630: where the professional goes for a visit at the customer's address.
 // Free text, as on the booking site — no map, no lookup.
-export function HomeAddressFields({ value, onChange, idPrefix }: HomeAddressFieldsProps) {
+export function HomeAddressFields({ value, onChange, idPrefix, addressInvalid = false }: HomeAddressFieldsProps) {
   const { t } = useI18n();
   const set = (field: keyof HomeAddress) => (next: string) => onChange({ ...value, [field]: next });
   return (
     <>
-      <Field label={t("bookings.addressLabel")} htmlFor={`${idPrefix}-address`}>
+      <Field
+        label={t("bookings.addressLabel")}
+        htmlFor={`${idPrefix}-address`}
+        error={addressInvalid ? t("bookings.fieldRequired") : undefined}
+      >
         <TextInput
           id={`${idPrefix}-address`}
+          className={addressInvalid ? "input-error" : undefined}
+          aria-invalid={addressInvalid || undefined}
           value={value.address}
           maxLength={200}
           autoComplete="street-address"

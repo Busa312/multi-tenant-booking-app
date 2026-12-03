@@ -41,7 +41,7 @@ export function PlanCard({ plan, current, badge, action, note }: PlanCardProps) 
 
       <p>
         <span className="font-display text-4xl leading-none font-bold tabular-nums">{Number(plan.price)} ₾</span>
-        <span className="ml-1 text-sm text-base-content/60">{t("subscription.perMonth")}</span>
+        <span className="ml-1 text-sm text-base-content/70">{t("subscription.perMonth")}</span>
       </p>
 
       <ul className="flex flex-1 flex-col gap-1.5 text-sm">
@@ -53,7 +53,7 @@ export function PlanCard({ plan, current, badge, action, note }: PlanCardProps) 
         ))}
       </ul>
 
-      {note && <p className="text-sm text-base-content/60">{note}</p>}
+      {note && <p className="text-sm text-base-content/70">{note}</p>}
 
       <Button variant={current ? "secondary" : "primary"} fullWidth disabled={action.disabled} onClick={action.onClick}>
         {action.label}

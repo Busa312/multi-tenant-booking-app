@@ -109,7 +109,11 @@ export function StepPlace({
               aria-checked={option.key === selectedKey}
               className={`${OPTION_CARD} disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-base-300`}
               disabled={option.disabled}
-              onClick={() => onSelect(option.place, option.locationId)}
+              onClick={() => {
+                // One tap: the step's only choice, so picking moves on
+                onSelect(option.place, option.locationId);
+                onNext();
+              }}
             >
               <span className="font-semibold">{option.title}</span>
               <span className="text-sm text-base-content/65">{option.hint}</span>

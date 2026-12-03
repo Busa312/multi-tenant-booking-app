@@ -24,7 +24,7 @@ export function InputGroup({ suffix, action, className, ...inputProps }: InputGr
   return (
     <label className={cx("input w-full", className)}>
       <input className="min-w-0 grow" {...inputProps} />
-      {suffix != null && <span className="text-base-content/55">{suffix}</span>}
+      {suffix != null && <span className="text-base-content/70">{suffix}</span>}
     </label>
   );
 }

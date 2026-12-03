@@ -22,7 +22,7 @@ export function PushNotificationsMenuItem() {
           <Icon name="notifications_off" />
           <span className="flex flex-col">
             {t("push.blocked")}
-            <span className="text-xs font-normal text-base-content/55">{t("push.blockedHint")}</span>
+            <span className="text-sm font-normal text-base-content/70">{t("push.blockedHint")}</span>
           </span>
         </div>
       </li>
@@ -45,7 +45,7 @@ export function PushNotificationsMenuItem() {
           <Icon name={on ? "notifications_active" : "notifications"} />
           <span className="flex flex-col items-start">
             {t(on ? "push.turnOff" : "push.turnOn")}
-            {failed && <span className="text-xs font-normal text-error">{t("push.failed")}</span>}
+            {failed && <span className="text-sm font-normal text-error">{t("push.failed")}</span>}
           </span>
         </button>
       </li>

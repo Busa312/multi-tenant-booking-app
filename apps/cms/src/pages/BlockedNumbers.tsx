@@ -84,8 +84,8 @@ export function BlockedNumbersPage() {
               {pager.pageItems.map((entry) => (
                 <TableRow key={entry.id} columns={COLUMNS}>
                   <div className="font-semibold tabular-nums">{formatPhone(entry.phoneNumber)}</div>
-                  <div className="text-[13px] text-base-content/60">{entry.reason ?? "—"}</div>
-                  <div className="text-[13px] tabular-nums">{dateOf(entry.createdAt)}</div>
+                  <div className="text-sm text-base-content/70">{entry.reason ?? "—"}</div>
+                  <div className="text-sm tabular-nums">{dateOf(entry.createdAt)}</div>
                   <div className="flex justify-end">
                     <Button size="sm" variant="secondary" onClick={() => unblock(entry)}>
                       {t("blocked.unblock")}
@@ -99,7 +99,7 @@ export function BlockedNumbersPage() {
         )}
         {!blocked && !error && <CardSkeleton rows={3} rowHeight={TABLE_ROW} subtitle={false} />}
 
-        <p className="mt-3 text-xs leading-relaxed text-base-content/60">{t("blocked.scopeNote")}</p>
+        <p className="mt-3 text-sm leading-relaxed text-base-content/70">{t("blocked.scopeNote")}</p>
       </div>
 
       {addOpen && (

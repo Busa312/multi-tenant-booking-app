@@ -156,7 +156,7 @@ export function BrandingSettingsPage() {
         <div className={`${LAYOUT}`}>
           <Card as="form" onSubmit={handleSubmit} className={FORM}>
             <div className="text-[15px] font-bold">{t("branding.formTitle")}</div>
-            <div className="mt-0.5 mb-5 text-xs text-base-content/60">
+            <div className="mt-0.5 mb-5 text-sm text-base-content/70">
               {previewHost ? t("branding.formSubLive", { host: previewHost }) : t("branding.formSubStatic")}
             </div>
 
@@ -223,7 +223,7 @@ export function BrandingSettingsPage() {
                 <span className="size-2.5 rounded-full bg-error/40" aria-hidden="true" />
                 <span className="size-2.5 rounded-full bg-warning/50" aria-hidden="true" />
                 <span className="size-2.5 rounded-full bg-success/40" aria-hidden="true" />
-                <div className="ml-2.5 flex min-w-0 items-center gap-1.5 truncate rounded-full bg-base-100 px-3 py-1 text-xs text-base-content/60">
+                <div className="ml-2.5 flex min-w-0 items-center gap-1.5 truncate rounded-full bg-base-100 px-3 py-1 text-sm text-base-content/70">
                   <Icon name="lock" size={14} />
                   {previewHost}
                 </div>

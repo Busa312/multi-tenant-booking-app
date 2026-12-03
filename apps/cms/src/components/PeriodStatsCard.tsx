@@ -52,7 +52,7 @@ export function PeriodStatsCard({ current, previous }: PeriodStatsCardProps) {
 
   const online = ratio(current.onlineBookings, current.bookings);
   const noShow = ratio(current.noShows, current.completed + current.noShows);
-  const cancelled = ratio(current.cancelled, current.appointments);
+  const cancelled = ratio(current.cancelled, current.bookingsMade);
 
   const valueNow = current.completedValue === null ? null : parsePriceMinor(current.completedValue);
   const valueBefore = previous.completedValue === null ? null : parsePriceMinor(previous.completedValue);
@@ -69,6 +69,8 @@ export function PeriodStatsCard({ current, previous }: PeriodStatsCardProps) {
           <PeriodStat
             title={t("dashboard.statBookings")}
             value={number(current.bookings)}
+            // Says what the number leaves out, so it squares with the cancellations below
+            detail={t("dashboard.statBookingsDetail", { count: current.cancelled })}
             change={countChange(current.bookings, previous.bookings)}
           />
           <PeriodStat
@@ -102,8 +104,8 @@ export function PeriodStatsCard({ current, previous }: PeriodStatsCardProps) {
           <PeriodStat
             title={t("dashboard.statCancelled")}
             value={cancelled === null ? t("dashboard.noValue") : formatPercent(cancelled, lang)}
-            detail={t("dashboard.statCancelledDetail", { count: current.cancelled, total: current.appointments })}
-            change={rateChange(cancelled, ratio(previous.cancelled, previous.appointments), false)}
+            detail={t("dashboard.statCancelledDetail", { count: current.cancelled, total: current.bookingsMade })}
+            change={rateChange(cancelled, ratio(previous.cancelled, previous.bookingsMade), false)}
           />
           {current.completedValue !== null && valueNow !== null && (
             <PeriodStat
@@ -119,7 +121,7 @@ export function PeriodStatsCard({ current, previous }: PeriodStatsCardProps) {
       {/* Completed, never collected: the site is reservation-only and clients
           pay in person, so the wording has to rule out reading this as takings. */}
       {current.completedValue !== null && (
-        <p className="mt-3 text-xs leading-relaxed text-base-content/55">{t("dashboard.statValueNote")}</p>
+        <p className="mt-3 text-sm leading-relaxed text-base-content/70">{t("dashboard.statValueNote")}</p>
       )}
     </Card>
   );

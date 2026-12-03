@@ -7,6 +7,11 @@ interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /**
+   * A line above the footer's buttons — always in view, however far the form
+   * scrolls. For what stops the form being sent ("Still to fill in: …").
+   */
+  footerNote?: ReactNode;
   /** Sits in the header beside the close button — e.g. the form's content-language picker. */
   headerAction?: ReactNode;
 }
@@ -18,7 +23,7 @@ interface ModalProps {
  * route through `onClose` rather than closing the dialog behind React's back.
  * Phones get a bottom sheet; `sm` and up a centred box.
  */
-export function Modal({ title, onClose, children, footer, headerAction }: ModalProps) {
+export function Modal({ title, onClose, children, footer, footerNote, headerAction }: ModalProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -67,8 +72,13 @@ export function Modal({ title, onClose, children, footer, headerAction }: ModalP
           {children}
         </div>
         {footer && (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-base-300 bg-base-200/40 px-5 py-4 max-sm:[&>*]:flex-1 sm:px-6">
-            {footer}
+          <div className="border-t border-base-300 bg-base-200/40 px-5 py-4 sm:px-6">
+            {footerNote && (
+              <div className="mb-3" role="alert">
+                {footerNote}
+              </div>
+            )}
+            <div className="flex flex-wrap justify-end gap-2 max-sm:[&>*]:flex-1">{footer}</div>
           </div>
         )}
       </div>

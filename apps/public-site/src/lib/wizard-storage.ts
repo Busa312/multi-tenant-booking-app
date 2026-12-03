@@ -32,6 +32,18 @@ interface Saved {
 }
 
 const KEY = "booking-wizard";
+
+/**
+ * The page's query string without `step`: the wizard writes the step it's on
+ * into the URL (so the phone's Back goes back a step), and that mustn't make a
+ * reload look like a different deep link.
+ */
+function searchKey(): string {
+  const params = new URLSearchParams(window.location.search);
+  params.delete("step");
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
 // Long enough to survive a language switch, a reload or a phone call; short
 // enough that a returning visitor isn't dropped into yesterday's half-booking.
 const MAX_AGE_MS = 30 * 60_000;
@@ -50,7 +62,7 @@ export function loadWizard(): WizardState | null {
     if (!raw) return null;
     const saved = JSON.parse(raw) as Partial<Saved>;
     if (saved.v !== 1 || !saved.state || typeof saved.savedAt !== "number") return null;
-    if (saved.search !== window.location.search) return null;
+    if (saved.search !== searchKey()) return null;
     if (Date.now() - saved.savedAt > MAX_AGE_MS) return null;
     return saved.state;
   } catch {
@@ -60,7 +72,7 @@ export function loadWizard(): WizardState | null {
 
 export function saveWizard(state: WizardState): void {
   try {
-    const saved: Saved = { v: 1, search: window.location.search, savedAt: Date.now(), state };
+    const saved: Saved = { v: 1, search: searchKey(), savedAt: Date.now(), state };
     window.sessionStorage.setItem(KEY, JSON.stringify(saved));
   } catch {
     // Not saved — a language switch will start over, nothing worse.

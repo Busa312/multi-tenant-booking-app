@@ -11,6 +11,10 @@ interface BookingServiceRowsProps {
   value: string[];
   /** Set when a professional is already chosen — rows narrow to what they perform. */
   professionalId: string;
+  /** Their name, to say why no other service can be added. */
+  professionalName?: string;
+  /** No service is picked and one is required: the empty rows are outlined, with a note. */
+  invalid?: boolean;
   /**
    * Services already on the appointment being edited. They stay selectable even
    * if deactivated since, the way the API keeps them bookable — otherwise the
@@ -32,6 +36,8 @@ export function BookingServiceRows({
   services,
   value,
   professionalId,
+  professionalName,
+  invalid = false,
   keepSelectable = [],
   onChange,
 }: BookingServiceRowsProps) {
@@ -65,6 +71,18 @@ export function BookingServiceRows({
 
   // Nothing left to offer means every service is already on the booking.
   const canAdd = value.every(Boolean) && selectableFor("").length > 0;
+  // Never greyed out without a reason: an empty row to fill first, the chosen
+  // professional doing nothing else, or every service already on it.
+  const otherServices = services.filter((s) => s.isActive && !value.includes(s.id));
+  const whyNot = canAdd
+    ? null
+    : !value.every(Boolean)
+      ? t("bookings.addServiceFillRow")
+      : professionalId && otherServices.length > 0
+        ? professionalName
+          ? t("bookings.addServiceProfessional", { name: professionalName })
+          : t("bookings.addServiceProfessionalUnnamed")
+        : t("bookings.addServiceAll");
 
   return (
     <div className="mb-4">
@@ -79,6 +97,7 @@ export function BookingServiceRows({
           value={serviceId}
           index={index}
           canRemove={value.length > 1}
+          invalid={invalid && !serviceId}
           onChange={(next) => replaceAt(index, next)}
           onRemove={() => removeAt(index)}
         />
@@ -96,7 +115,7 @@ export function BookingServiceRows({
           {t("bookings.addService")}
         </Button>
         {picked.length > 1 && (
-          <span className="text-[13px] text-base-content/60 tabular-nums">
+          <span className="text-sm text-base-content/70 tabular-nums">
             {t("bookings.servicesSummary", {
               count: picked.length,
               minutes: totalMinutes,
@@ -108,6 +127,8 @@ export function BookingServiceRows({
           </span>
         )}
       </div>
+      {invalid && <p className="mt-1.5 text-sm font-medium text-error">{t("bookings.fieldRequired")}</p>}
+      {whyNot && !invalid && <p className="mt-1.5 text-sm text-base-content/70">{whyNot}</p>}
     </div>
   );
 }

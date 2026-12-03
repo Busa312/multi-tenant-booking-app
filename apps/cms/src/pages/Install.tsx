@@ -61,12 +61,12 @@ export function InstallPage() {
       {way === "manual" && (
         <>
           <p className="mb-3">{t("install.manualIntro")}</p>
-          <p className="text-sm text-base-content/60">{t("install.manualOther")}</p>
+          <p className="text-sm text-base-content/70">{t("install.manualOther")}</p>
         </>
       )}
 
       {way !== "installed" && (
-        <p className="mt-7 border-t border-base-300 pt-5 text-sm text-base-content/60">
+        <p className="mt-7 border-t border-base-300 pt-5 text-sm text-base-content/70">
           {t("install.forBusinesses", { brand: brandName })}
         </p>
       )}

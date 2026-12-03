@@ -38,7 +38,7 @@ export function ScheduleSaveBar({ dirty, saving, invalidCount, saved, onSubmit, 
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-base-300 pt-3.5">
-      <p className={blocked ? "min-w-0 text-[13px] font-semibold text-error" : "min-w-0 text-[13px] text-base-content/60"} role="status">
+      <p className={blocked ? "min-w-0 text-sm font-semibold text-error" : "min-w-0 text-sm text-base-content/70"} role="status">
         {status}
       </p>
       <div className="flex w-full gap-2 sm:ml-auto sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">

@@ -49,7 +49,7 @@ export function BookingsMonthGrid({ from, to, month, appointments, timezone, onS
     <div className="overflow-hidden rounded-box border border-base-300 bg-base-300">
       <div className="grid grid-cols-7 gap-px" aria-hidden="true">
         {days.slice(0, 7).map((day) => (
-          <div key={day} className="bg-base-200 px-2 py-1.5 text-xs font-semibold text-base-content/65">
+          <div key={day} className="bg-base-200 px-2 py-1.5 text-sm font-semibold text-base-content/70">
             {formatWeekdayLabel(day, lang)}
           </div>
         ))}
@@ -91,7 +91,7 @@ export function BookingsMonthGrid({ from, to, month, appointments, timezone, onS
                   </span>
                 ))}
                 {held.length > SHOWN && (
-                  <span className="hidden text-xs text-base-content/60 md:block">
+                  <span className="hidden text-xs text-base-content/70 md:block">
                     {t("bookings.monthMore", { count: held.length - SHOWN })}
                   </span>
                 )}

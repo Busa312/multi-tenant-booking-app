@@ -11,7 +11,6 @@ import { AppShell } from "../components/AppShell.js";
 import { HoursScopePicker } from "../components/HoursScopePicker.js";
 import { WeeklyScheduleEditor } from "../components/WeeklyScheduleEditor.js";
 import { TimeOffCard } from "../components/TimeOffCard.js";
-import { BookingPoliciesCard } from "../components/BookingPoliciesCard.js";
 import { AddTimeOffModal } from "../components/AddTimeOffModal.js";
 import { CardSkeleton } from "../components/CardSkeleton.js";
 import { Alert } from "../components/ui/index.js";
@@ -219,13 +218,6 @@ export function HoursPage() {
           )}
         </div>
       </div>
-
-      {/* R220: an organisation-wide booking rule, so only in organisation scope */}
-      {!locked && !professionalId && (
-        <div className="mt-4 max-w-4xl 2xl:mt-5 2xl:max-w-none">
-          <BookingPoliciesCard />
-        </div>
-      )}
 
       {addOpen && data && (
         <AddTimeOffModal

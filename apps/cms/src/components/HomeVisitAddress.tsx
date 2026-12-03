@@ -25,7 +25,7 @@ export function HomeVisitAddress({ appointment, compact, className }: HomeVisitA
 
   if (compact) {
     return (
-      <div className={cx("flex min-w-0 items-center gap-1 text-xs text-base-content/70", className)} title={where}>
+      <div className={cx("flex min-w-0 items-center gap-1 text-sm text-base-content/70", className)} title={where}>
         <Icon name="home_pin" size={14} className="flex-none" />
         <span className="truncate">{where}</span>
       </div>
@@ -34,7 +34,7 @@ export function HomeVisitAddress({ appointment, compact, className }: HomeVisitA
 
   const fee = Number(appointment.homeVisitFee);
   return (
-    <div className={cx("flex flex-col gap-0.5 text-xs text-base-content/70", className)}>
+    <div className={cx("flex flex-col gap-0.5 text-sm text-base-content/70", className)}>
       <div className="flex items-start gap-1">
         <Icon name="home_pin" size={14} className="mt-px flex-none" />
         <span className="min-w-0">

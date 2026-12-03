@@ -180,4 +180,11 @@ describe("VerificationService", () => {
 
     await expect(service.start("12")).rejects.toThrow("A valid phone number is required");
   });
+
+  it("refuses a number no text can reach, so no code screen waits for nothing", async () => {
+    const { service } = setup();
+    await expect(service.start("123456")).rejects.toThrow("A valid phone number is required");
+    // A Georgian landline without its country code isn't a mobile either
+    await expect(service.start("322123456")).rejects.toThrow("A valid phone number is required");
+  });
 });

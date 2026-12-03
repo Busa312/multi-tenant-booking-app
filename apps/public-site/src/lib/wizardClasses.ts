@@ -27,6 +27,14 @@ export const OPTION_LIST = "grid gap-2.5";
 export const FOOTER =
   "sticky bottom-0 z-10 -mx-4 mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-base-300/60 bg-base-100/80 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl backdrop-saturate-150 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none sm:backdrop-saturate-100";
 
+/**
+ * Inside FOOTER, when a line sits above the buttons (the running total): the
+ * line takes the full width and the buttons keep one row of their own, in
+ * every language.
+ */
+export const FOOTER_STACK = "flex w-full flex-col gap-2";
+export const FOOTER_BUTTONS = "flex items-center justify-end gap-3";
+
 export const BTN_BACK = "btn btn-ghost";
 export const BTN_NEXT = "btn btn-primary min-w-32 px-6";
 

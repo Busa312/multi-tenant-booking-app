@@ -79,7 +79,7 @@ export function SubscriptionStatusCard({ overview, timezone, busy, onCancel, onR
       {plan && overview.paidThrough && overview.status !== "free" && (
         <p className="mt-3">
           <span className="font-display text-5xl leading-none font-bold tabular-nums">{Number(plan.price)} ₾</span>
-          <span className="ml-1.5 text-sm text-base-content/60">{t("subscription.perMonth")}</span>
+          <span className="ml-1.5 text-sm text-base-content/70">{t("subscription.perMonth")}</span>
         </p>
       )}
 

@@ -23,8 +23,8 @@ export function NeedsMarkingRow({ appointment, timezone, saving, disabled, onMar
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3" aria-busy={saving}>
       <div className="min-w-0 flex-1 basis-56">
-        <div className="truncate text-[13.5px] font-semibold">{appointment.userName}</div>
-        <div className="truncate text-xs text-base-content/60">
+        <div className="truncate text-sm font-semibold">{appointment.userName}</div>
+        <div className="truncate text-sm text-base-content/70">
           {formatDateTimeLabel(appointment.startAt, timezone, lang)} · {serviceLabel(appointment, nameOf)}
           {appointment.professionalName && ` · ${nameOf(appointment.professionalName, appointment.professionalNameI18n)}`}
         </div>

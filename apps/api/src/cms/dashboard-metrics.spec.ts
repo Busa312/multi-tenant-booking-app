@@ -103,13 +103,26 @@ describe("summarizePeriod", () => {
     expect(period).toMatchObject({
       bookings: 3,
       onlineBookings: 1,
-      appointments: 5,
+      bookingsMade: 4,
       completed: 2,
       noShows: 1,
       cancelled: 1,
       newClients: 2,
       returningClients: 1,
     });
+  });
+
+  // R370: the dashboard's bookings and cancellations count the same thing, so they add up
+  it("counts a booking as cancelled only when every part of it is, and bookings + cancelled = made", () => {
+    const partly = [
+      row({ id: "b1", visitId: "v9", phoneKey: "+995555000009" }),
+      row({ id: "b2", visitId: "v9", phoneKey: "+995555000009", status: "cancelled" }),
+      row({ id: "b3", visitId: "v8", phoneKey: "+995555000008", status: "cancelled" }),
+      row({ id: "b4", visitId: "v8", phoneKey: "+995555000008", status: "cancelled" }),
+    ];
+    const period = summarizePeriod(partly, new Map(), PERIOD_START, true);
+    expect(period).toMatchObject({ bookings: 1, cancelled: 1, bookingsMade: 2 });
+    expect(period.bookings + period.cancelled).toBe(period.bookingsMade);
   });
 
   it("sums completed prices as decimals, never floats", () => {

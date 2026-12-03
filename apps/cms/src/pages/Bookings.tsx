@@ -8,6 +8,7 @@ import {
   addDays,
   addMonths,
   formatDateLabel,
+  formatWeekdayName,
   formatMonthLabel,
   formatWeekLabel,
   startOfMonth,
@@ -298,6 +299,8 @@ export function BookingsPage() {
               disabled={!date}
               onClick={() => step(1)}
             />
+            {/* The field's 03/12/2026 can read as March 12: the weekday settles it */}
+            {date && <span className="ml-1 text-sm font-semibold whitespace-nowrap">{formatWeekdayName(date, lang)}</span>}
             <Button
               size="sm"
               variant="secondary"

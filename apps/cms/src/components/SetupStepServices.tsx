@@ -28,7 +28,7 @@ export function SetupStepServices({ services, professionals, locales, onChanged 
           {active.map((service) => (
             <li key={service.id} className="flex items-baseline justify-between gap-3 py-2.5">
               <span className="min-w-0 truncate font-semibold">{nameOf(service.name, service.nameI18n)}</span>
-              <span className="flex-none text-sm text-base-content/60 tabular-nums">
+              <span className="flex-none text-sm text-base-content/70 tabular-nums">
                 {t("services.minutes", { count: service.durationMinutes })} · {priceLabel(t, service.price, service.priceFrom)}
               </span>
             </li>

@@ -238,7 +238,7 @@ export function SubscriptionPage() {
             {overview.status !== "free" && (
               <Card>
                 <Eyebrow>{t("subscription.plansTitle")}</Eyebrow>
-                <p className="mt-0.5 mb-4 text-sm text-base-content/60">
+                <p className="mt-0.5 mb-4 text-sm text-base-content/70">
                   {t(paying ? "subscription.plansHintSwitch" : "subscription.plansHintPay")}
                 </p>
                 <ul className={cx("grid gap-3", planColumns(overview.plans.length))}>

@@ -30,7 +30,7 @@ export function NeedsMarkingCard({ appointments, count, timezone, savingId, erro
         <div className="min-w-0">
           <Eyebrow>{t("dashboard.markTitle")}</Eyebrow>
           <div className="mt-0.5 font-display text-2xl leading-tight font-bold">{t("dashboard.markCount", { count })}</div>
-          <p className="mt-1 text-sm text-base-content/60">{t("dashboard.markHint")}</p>
+          <p className="mt-1 text-sm text-base-content/70">{t("dashboard.markHint")}</p>
         </div>
         <ButtonLink to="/bookings" variant="secondary" size="sm" className="ml-auto flex-none">
           {t("dashboard.markOpenAll")}
@@ -57,7 +57,7 @@ export function NeedsMarkingCard({ appointments, count, timezone, savingId, erro
       </ul>
 
       {count > appointments.length && (
-        <p className="mt-2 text-xs text-base-content/55">
+        <p className="mt-2 text-sm text-base-content/70">
           {t("dashboard.markMore", { shown: appointments.length, count })}
         </p>
       )}

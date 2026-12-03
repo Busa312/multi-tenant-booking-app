@@ -46,11 +46,10 @@
       "heading": "What would you like booked?",
       "hint": "Pick one or more. They'll run back to back in one appointment.",
       "empty": "Nothing is bookable online right now.",
-      "totalDuration": "about {count} min total",
-      "totalPrice": "{price} total",
       "max": "You can book up to {max} services at once.",
       "unavailable": "Not bookable online",
-      "selectedInCategory": "{count} selected"
+      "selectedInCategory": "{count} selected",
+      "totalLine": "Total: about {minutes} min · {price}"
     },
     "location": {
       "heading": "Which location?",
@@ -79,7 +78,11 @@
       "dayLabel": "Day",
       "morning": "Morning",
       "afternoon": "Afternoon",
-      "evening": "Evening"
+      "evening": "Evening",
+      "calendar": "Show the calendar",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "closed": "Closed"
     },
     "details": {
       "heading": "Your details",
@@ -96,7 +99,10 @@
       "addressPlaceholder": "Street and number",
       "addressDetails": "Flat, entrance, floor (optional)",
       "addressNote": "Note for us (optional)",
-      "addressNotePlaceholder": "Gate code, parking, how to find you…"
+      "addressNotePlaceholder": "Gate code, parking, how to find you…",
+      "nameRequired": "Enter your name.",
+      "phoneInvalid": "Enter a mobile number, e.g. 555 12 34 56 or +995 555 12 34 56.",
+      "addressRequired": "Enter your address."
     },
     "summary": {
       "heading": "Your booking",
@@ -135,7 +141,11 @@
       "wrongCode": "That code isn't right, or it has expired. Try again or send a new one.",
       "sendFailed": "We couldn't send a code just now. Please try again.",
       "recentlySent": "We sent a code to this number less than a minute ago. Enter that one, or ask for a new one when the timer runs out.",
-      "bookingFailed": "Your number is confirmed, but we couldn't complete the booking. Please ask for a new code and try again."
+      "bookingFailed": "Your number is confirmed, but we couldn't complete the booking. Please ask for a new code and try again.",
+      "invalidNumber": "That number can't receive a text. Check it and try again.",
+      "changeNumber": "Change number",
+      "sendingTo": "Sending a code to {phoneNumber}…",
+      "notSent": "No code has been sent to {phoneNumber}."
     },
     "blocked": "Online booking isn't available for this number. Please call the salon to book.",
     "place": {

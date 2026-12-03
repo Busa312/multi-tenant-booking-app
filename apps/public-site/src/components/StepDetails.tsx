@@ -9,6 +9,7 @@ import type { FailureReason } from "@/lib/actions";
 import { BookingSummary } from "./BookingSummary";
 import type { CustomerDetails } from "./BookingWizard";
 import { useLocaleHref } from "@/lib/useLocaleHref";
+import { isTextableNumber } from "@/lib/phone";
 import { BTN_BACK, BTN_NEXT, FIELD, FOOTER, INPUT, LABEL, STEP, STEP_HEADING } from "@/lib/wizardClasses";
 
 interface StepDetailsProps {
@@ -82,10 +83,36 @@ export function StepDetails({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userName, phoneNumber, address, addressDetails, addressNote]);
 
+  // Checked here, not by the browser: its "Please fill in this field" bubble
+  // follows the browser's language, not the one chosen on the site.
+  const [attempted, setAttempted] = useState(false);
+  const problems: { id: string; message: string }[] = [
+    ...(!userName.trim() ? [{ id: "details-name", message: t("booking.details.nameRequired") }] : []),
+    ...(!isTextableNumber(phoneNumber) ? [{ id: "details-phone", message: t("booking.details.phoneInvalid") }] : []),
+    ...(atHome && !address.trim() ? [{ id: "details-address", message: t("booking.details.addressRequired") }] : []),
+  ];
+  const problemFor = (id: string) => (attempted ? problems.find((problem) => problem.id === id)?.message : undefined);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    setAttempted(true);
+    const first = problems[0];
+    if (first) {
+      document.getElementById(first.id)?.focus();
+      return;
+    }
     onSubmit(collected());
   };
+
+  const fieldError = (id: string) => {
+    const message = problemFor(id);
+    return message ? (
+      <span id={`${id}-error`} className="text-sm font-medium text-error">
+        {message}
+      </span>
+    ) : null;
+  };
+  const invalid = (id: string) => (problemFor(id) ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {});
 
   return (
     <section className={STEP}>
@@ -115,29 +142,34 @@ export function StepDetails({
         t={t}
       />
 
-      <form className="flex flex-col gap-4" onSubmit={submit}>
+      <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
         <label className={FIELD}>
           <span className={LABEL}>{t("booking.details.name")}</span>
           <input
-            className={INPUT}
+            id="details-name"
+            className={`${INPUT} ${problemFor("details-name") ? "input-error" : ""}`}
             value={userName}
             onChange={(event) => setUserName(event.target.value)}
-            required
             autoComplete="name"
+            {...invalid("details-name")}
           />
+          {fieldError("details-name")}
         </label>
 
         <label className={FIELD}>
           <span className={LABEL}>{t("booking.details.phone")}</span>
           <input
-            className={INPUT}
+            id="details-phone"
+            className={`${INPUT} ${problemFor("details-phone") ? "input-error" : ""}`}
             type="tel"
             value={phoneNumber}
             onChange={(event) => setPhoneNumber(event.target.value)}
-            required
             autoComplete="tel"
             inputMode="tel"
+            placeholder="+995 555 12 34 56"
+            {...invalid("details-phone")}
           />
+          {fieldError("details-phone")}
         </label>
 
         <span className="-mt-2 text-xs text-base-content/65">{t("booking.details.phoneHint")}</span>
@@ -148,14 +180,16 @@ export function StepDetails({
             <label className={FIELD}>
               <span className={LABEL}>{t("booking.details.address")}</span>
               <input
-                className={INPUT}
+                id="details-address"
+                className={`${INPUT} ${problemFor("details-address") ? "input-error" : ""}`}
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
-                required
                 maxLength={200}
                 autoComplete="street-address"
                 placeholder={t("booking.details.addressPlaceholder")}
+                {...invalid("details-address")}
               />
+              {fieldError("details-address")}
             </label>
             <label className={FIELD}>
               <span className={LABEL}>{t("booking.details.addressDetails")}</span>
