@@ -6,6 +6,8 @@ export type PillTone = "neutral" | "warning" | "success" | "danger";
 interface PillProps {
   tone?: PillTone;
   children: ReactNode;
+  /** The full text on hover — for a name that may be cut short. */
+  title?: string;
   className?: string;
 }
 
@@ -16,7 +18,16 @@ const TONES: Record<PillTone, string> = {
   danger: "badge-error badge-soft",
 };
 
-// Status chip.
-export function Pill({ tone = "neutral", children, className }: PillProps) {
-  return <span className={cx("badge badge-sm gap-1 font-semibold whitespace-nowrap", TONES[tone], className)}>{children}</span>;
+// Status chip. Never wider than the cell it sits in: a long name is cut
+// short with "…" rather than running into the next column.
+export function Pill({ tone = "neutral", children, title, className }: PillProps) {
+  return (
+    <span
+      className={cx("badge badge-sm max-w-full min-w-0 gap-1 font-semibold whitespace-nowrap", TONES[tone], className)}
+      title={title}
+    >
+      {/* Plain text can be cut short; an icon-and-text badge keeps its own layout */}
+      {typeof children === "string" ? <span className="truncate">{children}</span> : children}
+    </span>
+  );
 }

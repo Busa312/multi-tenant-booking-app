@@ -25,7 +25,11 @@ interface ServiceCategorySectionProps {
   busy: boolean;
 }
 
-const COLUMNS = `72px minmax(0,1.3fr) 90px 110px minmax(0,1.4fr) 100px ${ROW_ACTIONS_COLUMN}`;
+// Five columns, so the whole row — Edit included — fits a laptop screen: the
+// price carries the duration under it, and "Inactive" sits by the name (only
+// when it applies). The name and "Performed by" keep room for a name pill;
+// narrower than that, the table scrolls sideways rather than squeezing them.
+const COLUMNS = `72px minmax(130px,1.3fr) 110px minmax(140px,1.4fr) ${ROW_ACTIONS_COLUMN}`;
 // Rows per page within one category; a pager appears only once there are more.
 const PAGE_SIZE = 15;
 
@@ -89,17 +93,15 @@ export function ServiceCategorySection({
       </div>
 
       <div className="overflow-x-auto">
-        <Table className="min-w-[840px]">
+        <Table className="min-w-[720px]">
           <TableHead columns={COLUMNS}>
             {/* Its own grid cell; only the label inside is visually hidden. */}
             <div>
               <span className="sr-only">{t("services.colOrder")}</span>
             </div>
             <div>{t("services.colName")}</div>
-            <div>{t("services.colDuration")}</div>
-            <div>{t("services.colPrice")}</div>
+            <div>{t("services.colPriceDuration")}</div>
             <div>{t("services.colProfessionals")}</div>
-            <div>{t("services.colStatus")}</div>
             <div></div>
           </TableHead>
           {pager.pageItems.map((service) => {

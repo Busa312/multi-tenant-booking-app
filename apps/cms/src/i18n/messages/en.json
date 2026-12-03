@@ -319,14 +319,10 @@
     "subtitle": "What you offer, how long it takes, what it costs",
     "add": "Add service",
     "colName": "Service",
-    "colDuration": "Duration",
-    "colPrice": "Price",
     "colProfessionals": "Performed by",
-    "colStatus": "Status",
     "minutes": "{count} min",
     "priceValue": "{price} ₾",
     "noneAssigned": "No one assigned",
-    "active": "Active",
     "inactive": "Inactive",
     "edit": "Edit",
     "deactivate": "Deactivate",
@@ -389,7 +385,8 @@
     "placeHint": "Bookings already made keep their place.",
     "feeAppliesLabel": "Home-visit fee applies",
     "feeAppliesHint": "The salon's fee from the booking rules, charged once per visit at the customer's address.",
-    "addToCategory": "Add to this category"
+    "addToCategory": "Add to this category",
+    "colPriceDuration": "Price · duration"
   },
   "hours": {
     "title": "Hours & time off",

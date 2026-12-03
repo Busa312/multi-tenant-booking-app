@@ -51,21 +51,22 @@ export function ServiceTableRow({ service: s, columns, professionalNames, action
           onClick={onMoveDown}
         />
       </div>
-      <div>
-        <div className="font-semibold">{name}</div>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold">{name}</span>
+          {/* Active is the usual case and says nothing; only a switched-off service is marked */}
+          {!s.isActive && <Pill tone="danger">{t("services.inactive")}</Pill>}
+        </div>
         {s.description && <div className="mt-0.5 line-clamp-2 text-sm text-base-content/70">{nameOf(s.description, s.descriptionI18n)}</div>}
       </div>
-      <div className="text-sm tabular-nums">{t("services.minutes", { count: s.durationMinutes })}</div>
       {/* R520 */}
-      <div className="text-sm font-medium tabular-nums">
-        {t(s.priceFrom ? "services.priceFromValue" : "services.priceValue", { price: s.price })}
+      <div className="tabular-nums">
+        <div className="text-sm font-medium">{t(s.priceFrom ? "services.priceFromValue" : "services.priceValue", { price: s.price })}</div>
+        <div className="text-sm text-base-content/70">{t("services.minutes", { count: s.durationMinutes })}</div>
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="flex min-w-0 flex-wrap gap-1">
         <PillList items={professionalNames} max={MAX_PROFESSIONAL_CHIPS} />
         {s.professionalIds.length === 0 && <Pill tone="warning">{t("services.noneAssigned")}</Pill>}
-      </div>
-      <div>
-        <Pill tone={s.isActive ? "success" : "danger"}>{t(s.isActive ? "services.active" : "services.inactive")}</Pill>
       </div>
       <RowActions editLabel={t("services.edit")} onEdit={onEdit} menuLabel={t("common.rowActions", { name })} items={actions} />
     </TableRow>
