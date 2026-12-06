@@ -641,6 +641,8 @@ export interface AdminTenantSummary {
     /** null = never paid. */
     paidThrough: string | null;
     free: boolean;
+    /** R470: cancelled — no renewal at `paidThrough`; can be undone until then. */
+    cancelAtPeriodEnd: boolean;
     /** R500: texts sent this calendar month (salon's clock) — the platform's cost; no salon has a limit. */
     smsThisMonth: number;
   };
@@ -712,13 +714,62 @@ export interface AdminCreatePlanRequest {
   offered: boolean;
 }
 
-/** R430: the platform admin grants (or takes back) free use, or extends a trial. */
+/** R480: free time the platform admin can give a salon. */
+export type FreePeriod = "2_weeks" | "1_month" | "2_months";
+
+/** R430/R470/R480: the platform admin grants (or takes back) free use, gives free time, ends a trial, or cancels (or resumes) the subscription. */
 export interface AdminUpdateSubscriptionRequest {
   free?: boolean;
-  /** Days added to the trial, counted from the later of now and the current trial end. */
-  extendTrialDays?: number;
+  /**
+   * Free time, added where the salon's access ends: paid months are pushed back
+   * (the next charge with them), otherwise the trial runs longer.
+   */
+  freePeriod?: FreePeriod;
   /** Ends a running trial now: the salon pays from today (or enters its grace period). */
   endTrial?: boolean;
+  /** R470: cancels (or resumes) a paying salon's subscription, as its owner can: it ends with the paid month. */
+  cancelAtPeriodEnd?: boolean;
+}
+
+// ---- R650: a salon's upcoming bookings, imported from a spreadsheet by the platform admin ----
+
+/** The file, as the admin page sends it: checked first (`commit: false`), then imported. */
+export interface AdminImportBookingsRequest {
+  fileName: string;
+  /** The file's bytes, base64. An .xlsx (the salon's template, or any sheet with its columns) or a UTF-8 .csv. */
+  data: string;
+  /** false = check only: every row is tried exactly as the import would, then nothing is kept. */
+  commit: boolean;
+  /** Book over clashes (R60) — overlapping bookings, time off, outside working hours — as staff may. */
+  bookOverClashes?: boolean;
+}
+
+/**
+ * One row's fate. `ready` (checked, would import) and `imported` are the good
+ * ones; `duplicate` is already in the calendar (or earlier in the file) and is
+ * skipped, so a file can be imported again safely; `clash` imports only when
+ * booking over clashes; `error` never does.
+ */
+export type ImportRowOutcome = "ready" | "imported" | "duplicate" | "clash" | "error";
+
+export interface ImportRowResult {
+  /** The spreadsheet's own row number, to find it there. */
+  row: number;
+  outcome: ImportRowOutcome;
+  /** Why, for anything but ready/imported. */
+  message: string | null;
+  date: string;
+  time: string;
+  customer: string;
+  services: string[];
+  /** Who it was (or would be) booked with — chosen at import time when the row left it blank. */
+  professional: string | null;
+}
+
+export interface AdminImportBookingsResponse {
+  committed: boolean;
+  rows: ImportRowResult[];
+  counts: Record<ImportRowOutcome, number>;
 }
 
 // ---- R470–R490: salons paying the platform ----

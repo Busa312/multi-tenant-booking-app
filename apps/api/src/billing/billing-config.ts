@@ -42,14 +42,18 @@ export function parseCycle(value: string | undefined): BillingCycle {
   return ms > 0 ? { kind: "fixed", ms } : { kind: "month" };
 }
 
+/** One period after `from`. */
+export function addCycle(from: Date, cycle: BillingCycle): Date {
+  return cycle.kind === "fixed" ? new Date(from.getTime() + cycle.ms) : addMonths(from, 1);
+}
+
 /**
- * One period after `from`. A month is the same day and time next month in UTC,
+ * `months` calendar months after `from`: the same day and time in UTC,
  * clamped to the month's last day (31 Jan → 28/29 Feb).
  */
-export function addCycle(from: Date, cycle: BillingCycle): Date {
-  if (cycle.kind === "fixed") return new Date(from.getTime() + cycle.ms);
+export function addMonths(from: Date, months: number): Date {
   const year = from.getUTCFullYear();
-  const month = from.getUTCMonth() + 1;
+  const month = from.getUTCMonth() + months;
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return new Date(
     Date.UTC(

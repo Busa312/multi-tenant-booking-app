@@ -1,10 +1,12 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Req, Res, StreamableFile, UseGuards } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { FastifyReply } from "fastify";
 import type {
   AdminContactRequest,
   AdminCreatePlanRequest,
+  AdminImportBookingsRequest,
+  AdminImportBookingsResponse,
   AdminLoginRequest,
   AdminPlan,
   AdminSession,
@@ -20,6 +22,7 @@ import { RateLimit } from "../rate-limit/rate-limit.decorator.js";
 import { OnboardingService } from "../internal/onboarding.service.js";
 import { OwnerSetupLinkService } from "../internal/owner-setup-link.service.js";
 import { BillingService } from "../billing/billing.service.js";
+import { BookingImportService } from "../booking-import/booking-import.service.js";
 import { PlanCatalog } from "../billing/plan-catalog.service.js";
 import { PLAN_ID } from "../billing/plans.js";
 import { ContactService } from "../contact/contact.service.js";
@@ -51,6 +54,7 @@ export class AdminApiController {
     private readonly tenantContext: TenantContextService,
     private readonly setupLinks: OwnerSetupLinkService,
     private readonly contact: ContactService,
+    private readonly bookingImport: BookingImportService,
     config: ConfigService,
   ) {
     this.cookie = adminCookieConfig((key) => config.get<string>(key));
@@ -93,7 +97,7 @@ export class AdminApiController {
     return summaries;
   }
 
-  // R430/R480: free use for a pilot salon, or a longer trial
+  // R430/R480: free use for a pilot salon, or free time
   @Post("tenants/:id/subscription")
   @HttpCode(200)
   @UseGuards(AdminSessionGuard)
@@ -102,11 +106,38 @@ export class AdminApiController {
     @Param("id") id: string,
     @Body() body: AdminUpdateSubscriptionRequest,
   ): Promise<AdminTenantSummary["subscription"]> {
+    await this.assertTenant(id);
+    return this.tenantContext.runWithTenant(id, () => this.billing.adminUpdate(body));
+  }
+
+  // R650: a salon's upcoming bookings from a spreadsheet — its own template first
+  @Get("tenants/:id/import-template")
+  @UseGuards(AdminSessionGuard)
+  @RateLimit({ name: "admin-read", ...LIMIT_READ })
+  async importTemplate(@Param("id") id: string): Promise<StreamableFile> {
+    await this.assertTenant(id);
+    const { fileName, file } = await this.tenantContext.runWithTenant(id, () => this.bookingImport.template());
+    return new StreamableFile(file, {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      disposition: `attachment; filename="${fileName}"`,
+    });
+  }
+
+  // R650: checked (commit false: tried, then rolled back) and then imported
+  @Post("tenants/:id/import")
+  @HttpCode(200)
+  @UseGuards(AdminSessionGuard)
+  @RateLimit({ name: "admin-import", max: 60, windowSeconds: 60 * 60 })
+  async importBookings(@Param("id") id: string, @Body() body: AdminImportBookingsRequest): Promise<AdminImportBookingsResponse> {
+    await this.assertTenant(id);
+    return this.tenantContext.runWithTenant(id, () => this.bookingImport.run(body));
+  }
+
+  /** The tenant table has no RLS: this is the platform checking the salon exists. */
+  private async assertTenant(id: string): Promise<void> {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new BadRequestException("Invalid salon id");
-    // The tenant table has no RLS: this is the platform checking the salon exists.
     const tenant = await this.prisma.client.tenant.findUnique({ where: { id }, select: { id: true } });
     if (!tenant) throw new NotFoundException("No such salon");
-    return this.tenantContext.runWithTenant(id, () => this.billing.adminUpdate(body));
   }
 
   // R550: the plans, edited without a deploy

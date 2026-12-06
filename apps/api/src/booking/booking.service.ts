@@ -86,6 +86,11 @@ export class BookingService {
   ) {}
 
   async create(input: CreateBookingInput): Promise<BookingResult> {
+    return this.prisma.forTenant((tx) => this.createIn(tx, input));
+  }
+
+  /** A staff booking inside the caller's transaction — R650's import runs many in one. */
+  async createIn(tx: Prisma.TransactionClient, input: CreateBookingInput): Promise<BookingResult> {
     const { tenantId } = this.tenantContext.current;
     const userName = requireText(input.userName, "userName");
     const phoneNumber = requireText(input.phoneNumber, "phoneNumber");
@@ -93,63 +98,61 @@ export class BookingService {
     const place = parseVisitPlace(input.place);
     const address = parseCustomerAddress(place, input);
 
-    return this.prisma.forTenant(async (tx) => {
-      const { timezone, travelBufferMinutes, homeVisitFee } = await tx.tenant.findUniqueOrThrow({
-        where: { id: tenantId },
-        select: { timezone: true, travelBufferMinutes: true, homeVisitFee: true },
-      });
-
-      const lines = await resolveServiceLines(tx, tenantId, input.serviceIds);
-      assertOfferedAt(lines, place);
-      const professional = await this.assertPairing(tx, tenantId, lines, input.professionalId);
-      const locationId = await this.locationFor(tx, tenantId, place, input.locationId, professional);
-      const travelMinutes = place === "customer" ? travelBufferMinutes : 0;
-      const startAt = this.resolveStartAt(input.date, input.time, timezone);
-      const endAt = new Date(startAt.getTime() + totalDurationMinutes(lines) * 60_000);
-
-      // R260: checked behind the day's lock, so a concurrent booking can't slip in
-      await lockBookingDay(tx, tenantId, input.date);
-      await this.assertBookable(tx, {
-        tenantId,
-        phoneNumber,
-        professionalId: input.professionalId,
-        startAt,
-        endAt,
-        override: input.override ?? false,
-        travelMinutes,
-      });
-
-      const appointment = await tx.appointment.create({
-        data: {
-          tenantId,
-          professionalId: input.professionalId,
-          // R150: recorded so the confirmation and the magic link can say where
-
-          locationId,
-          userName,
-          phoneNumber,
-          phoneKey: phoneKey(phoneNumber),
-          // R270: no longer collected; the column stays for older bookings
-          email: "",
-          startAt,
-          // R40: derived from the summed service durations
-
-          endAt,
-          // R40: snapshot — a later price change must not rewrite history
-          price: totalPrice(lines),
-          notes: input.notes?.trim() || null,
-          // R630: where, the travel kept free around it, and the fee
-          ...placeColumns(place, address, travelMinutes),
-          homeVisitFee: homeVisitFeeFor(place, lines, homeVisitFee),
-          // R70: staff-created bookings carry no customer link, so no visit
-          createdByUserId: input.createdByUserId,
-          services: { create: lines.map((line) => this.lineData(tenantId, line)) },
-        },
-        include: APPOINTMENT_SUMMARY_INCLUDE,
-      });
-
-      return { appointment };
+    const { timezone, travelBufferMinutes, homeVisitFee } = await tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { timezone: true, travelBufferMinutes: true, homeVisitFee: true },
     });
+
+    const lines = await resolveServiceLines(tx, tenantId, input.serviceIds);
+    assertOfferedAt(lines, place);
+    const professional = await this.assertPairing(tx, tenantId, lines, input.professionalId);
+    const locationId = await this.locationFor(tx, tenantId, place, input.locationId, professional);
+    const travelMinutes = place === "customer" ? travelBufferMinutes : 0;
+    const startAt = this.resolveStartAt(input.date, input.time, timezone);
+    const endAt = new Date(startAt.getTime() + totalDurationMinutes(lines) * 60_000);
+
+    // R260: checked behind the day's lock, so a concurrent booking can't slip in
+    await lockBookingDay(tx, tenantId, input.date);
+    await this.assertBookable(tx, {
+      tenantId,
+      phoneNumber,
+      professionalId: input.professionalId,
+      startAt,
+      endAt,
+      override: input.override ?? false,
+      travelMinutes,
+    });
+
+    const appointment = await tx.appointment.create({
+      data: {
+        tenantId,
+        professionalId: input.professionalId,
+        // R150: recorded so the confirmation and the magic link can say where
+
+        locationId,
+        userName,
+        phoneNumber,
+        phoneKey: phoneKey(phoneNumber),
+        // R270: no longer collected; the column stays for older bookings
+        email: "",
+        startAt,
+        // R40: derived from the summed service durations
+
+        endAt,
+        // R40: snapshot — a later price change must not rewrite history
+        price: totalPrice(lines),
+        notes: input.notes?.trim() || null,
+        // R630: where, the travel kept free around it, and the fee
+        ...placeColumns(place, address, travelMinutes),
+        homeVisitFee: homeVisitFeeFor(place, lines, homeVisitFee),
+        // R70: staff-created bookings carry no customer link, so no visit
+        createdByUserId: input.createdByUserId,
+        services: { create: lines.map((line) => this.lineData(tenantId, line)) },
+      },
+      include: APPOINTMENT_SUMMARY_INCLUDE,
+    });
+
+    return { appointment };
   }
 
   // R80: move an appointment in time and/or to another professional

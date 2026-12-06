@@ -12,6 +12,11 @@ import { TenantContextService } from "../tenant/tenant-context.service.js";
  * tenant identity (e.g. TenantResolverService) and therefore run before a
  * tenant context exists.
  */
+export interface ForTenantOptions {
+  /** Longer than Prisma's default 5 s, for the rare transaction that does a lot (R650's import). */
+  timeoutMs?: number;
+}
+
 @Injectable()
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
   readonly client: PrismaClient;
@@ -40,13 +45,16 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
    * is used so the tenant id is passed as a bound parameter, not concatenated
    * into SQL.
    */
-  async forTenant<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  async forTenant<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, options: ForTenantOptions = {}): Promise<T> {
     const { tenantId } = this.tenantContext.current;
     let wrote = false;
-    const result = await this.client.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
-      return fn(trackWrites(tx, () => (wrote = true)));
-    });
+    const result = await this.client.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+        return fn(trackWrites(tx, () => (wrote = true)));
+      },
+      options.timeoutMs ? { timeout: options.timeoutMs, maxWait: 10_000 } : undefined,
+    );
     // After commit only: a listener told before commit could let a reader
     // cache the pre-write state under the new version.
     if (wrote) {

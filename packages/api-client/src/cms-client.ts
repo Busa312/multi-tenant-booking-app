@@ -257,6 +257,11 @@ export class CmsApiClient {
     return this.http.post<CheckoutResponse>("/cms/subscription/card", payload);
   }
 
+  /** R470: forgets the saved card; the overview comes back without it. */
+  removeSubscriptionCard() {
+    return this.http.delete<SubscriptionOverview>("/cms/subscription/card");
+  }
+
   /** Back from Flitt's page: the API asks Flitt how the order went. */
   confirmSubscriptionPayment(orderId: string) {
     return this.http.post<ConfirmPaymentResponse>(`/cms/subscription/payments/${encodeURIComponent(orderId)}/confirm`);

@@ -45,6 +45,7 @@ export function SubscriptionStatusCard({ overview, timezone, busy, onCancel, onR
     if (overview.cancelAtPeriodEnd) lines.push(t("subscription.cancelledEnds", { date: date(overview.paidThrough) }));
     else if (nextPlanName) lines.push(t("subscription.switchesOn", { plan: nextPlanName, date: date(overview.paidThrough) }));
     else if (overview.card) lines.push(t("subscription.renewsOn", { date: date(overview.paidThrough) }));
+    else lines.push(t("subscription.noCardRenews"));
   }
   if (overview.status === "past_due" && overview.graceEndsAt) {
     lines.push(t("subscription.pastDue", { date: date(overview.graceEndsAt) }));

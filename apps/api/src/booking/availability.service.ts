@@ -588,6 +588,14 @@ export class AvailabilityService {
     time: string;
     place?: VisitPlace;
   }): Promise<string | null> {
+    return this.prisma.forTenant((tx) => this.pickProfessionalAtIn(tx, input));
+  }
+
+  /** As pickProfessionalAt, inside the caller's transaction (R650: it sees the rows imported before it). */
+  async pickProfessionalAtIn(
+    tx: Prisma.TransactionClient,
+    input: { serviceIds: string[]; locationId: string | null; date: string; time: string; place?: VisitPlace },
+  ): Promise<string | null> {
     validateServiceIds(input.serviceIds);
     let minutes: number;
     try {
@@ -598,19 +606,17 @@ export class AvailabilityService {
     const { tenantId } = this.tenantContext.current;
     const place = input.place ?? "business";
 
-    return this.prisma.forTenant(async (tx) => {
-      const lines = await resolveServiceLines(tx, tenantId, input.serviceIds);
-      assertOfferedAt(lines, place);
-      const { planner, timezone } = await this.loadVisitPlanner(tx, {
-        units: [{ durationMinutes: totalDurationMinutes(lines), serviceIds: input.serviceIds, professionalId: null }],
-        locationId: place === "customer" ? null : input.locationId,
-        date: input.date,
-        place,
-        staff: true,
-      });
-      const plan = planVisitAt(planner, zonedTimeToUtc(input.date, minutes, timezone).getTime());
-      return plan?.units[0]?.professionalId ?? null;
+    const lines = await resolveServiceLines(tx, tenantId, input.serviceIds);
+    assertOfferedAt(lines, place);
+    const { planner, timezone } = await this.loadVisitPlanner(tx, {
+      units: [{ durationMinutes: totalDurationMinutes(lines), serviceIds: input.serviceIds, professionalId: null }],
+      locationId: place === "customer" ? null : input.locationId,
+      date: input.date,
+      place,
+      staff: true,
     });
+    const plan = planVisitAt(planner, zonedTimeToUtc(input.date, minutes, timezone).getTime());
+    return plan?.units[0]?.professionalId ?? null;
   }
 
   /** Wire shape: units merged into the appointments they'll become (R200). */

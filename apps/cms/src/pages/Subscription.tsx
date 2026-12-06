@@ -139,6 +139,21 @@ export function SubscriptionPage() {
     }
   }
 
+  /** R470: the saved card is forgotten; paid time is kept. */
+  async function removeCard() {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      setOverview(await cachedApi.removeSubscriptionCard());
+      setNotice({ variant: "success", text: t("subscription.cardRemoved") });
+    } catch {
+      setError(t("subscription.errSave"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const date = (iso: string) => formatInstantDate(iso, timezone, lang);
   const paying = overview !== null && overview.status === "active";
 
@@ -232,6 +247,15 @@ export function SubscriptionPage() {
                 overview={overview}
                 busy={busy}
                 onUpdateCard={() => void goToCheckout(() => cachedApi.startCardChange(lang))}
+                onRemoveCard={() =>
+                  setConfirmRequest({
+                    title: t("subscription.removeCard"),
+                    message: t("subscription.confirmRemoveCard", { masked: overview.card?.masked ?? "" }),
+                    confirmLabel: t("subscription.removeCard"),
+                    danger: true,
+                    run: () => void removeCard(),
+                  })
+                }
               />
             </div>
 

@@ -270,6 +270,7 @@ export const cachedApi = {
     }),
   startCheckout: (planId: SubscriptionPlanId, lang: CmsLang) => cmsApiClient.startCheckout({ planId, lang }),
   startCardChange: (lang: CmsLang) => cmsApiClient.startCardChange({ lang }),
+  removeSubscriptionCard: () => cmsApiClient.removeSubscriptionCard().then(rememberSubscription),
   // R380: never cached — a short list, and a block must show the moment it's made.
   // Blocking changes what every listed appointment says about its customer.
   listBlockedPhones: () => cmsApiClient.listBlockedPhones(),
