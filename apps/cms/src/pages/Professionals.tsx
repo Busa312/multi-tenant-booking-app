@@ -17,7 +17,7 @@ import { CardSkeleton } from "../components/CardSkeleton.js";
 import { EditProfessionalModal } from "../components/EditProfessionalModal.js";
 import { InviteProfessionalModal } from "../components/InviteProfessionalModal.js";
 import {
-  ActionMenu,
+  RowActions,
   type ActionMenuItem,
   Alert,
   Button,
@@ -28,8 +28,9 @@ import {
   TableRow,
   TableEmpty,
 } from "../components/ui/index.js";
+import { ROW_ACTIONS_COLUMN } from "../lib/tableColumns.js";
 
-const COLUMNS = "1.3fr 1.6fr 130px 110px 60px";
+const COLUMNS = `minmax(0,1.3fr) minmax(0,1.6fr) 130px 110px ${ROW_ACTIONS_COLUMN}`;
 
 const TABLE_ROW = "46px";
 
@@ -151,7 +152,6 @@ export function ProfessionalsPage() {
 
   function rowActions(p: ProfessionalSummary): ActionMenuItem[] {
     return [
-      { label: t("professionals.edit"), icon: "edit", onSelect: () => setEditTarget(p) },
       { label: t("professionals.hours"), icon: "schedule", to: `/hours?professionalId=${p.id}` },
       ...(p.cmsLoginStatus === "none"
         ? ([{ label: t("professionals.invite"), icon: "mail", onSelect: () => setInviteTarget(p) }] satisfies ActionMenuItem[])
@@ -192,7 +192,7 @@ export function ProfessionalsPage() {
               {pager.pageItems.map((p) => (
                 <TableRow key={p.id} columns={COLUMNS}>
                   <div className="font-semibold">{nameOf(p.name, p.nameI18n)}</div>
-                  <div className="text-[13px] text-base-content/60">{serviceNames(p)}</div>
+                  <div className="text-sm text-base-content/70">{serviceNames(p)}</div>
                   <div>
                     <Pill tone={LOGIN_STATUS_TONE[p.cmsLoginStatus]}>{t(LOGIN_STATUS_KEY[p.cmsLoginStatus])}</Pill>
                   </div>
@@ -202,7 +202,12 @@ export function ProfessionalsPage() {
                     </Pill>
                   </div>
                   <div className="flex justify-end">
-                    <ActionMenu ariaLabel={t("common.rowActions", { name: nameOf(p.name, p.nameI18n) })} items={rowActions(p)} />
+                    <RowActions
+                      editLabel={t("professionals.edit")}
+                      onEdit={() => setEditTarget(p)}
+                      menuLabel={t("common.rowActions", { name: nameOf(p.name, p.nameI18n) })}
+                      items={rowActions(p)}
+                    />
                   </div>
                 </TableRow>
               ))}

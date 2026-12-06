@@ -18,6 +18,9 @@ import type {
   Visit,
   VisitSlot,
   OpeningHours,
+  OpenStartsQuery,
+  StartFit,
+  StartFitQuery,
 } from "@booking/shared-types";
 import { HttpClient, type ApiClientOptions } from "./http";
 
@@ -67,8 +70,34 @@ export class PublicApiClient {
       ...(query.locationId ? { locationId: query.locationId } : {}),
       // R250: so the time this visitor is holding stays on their own list
       ...(query.holdId ? { holdId: query.holdId } : {}),
+      // R630: a home visit keeps travel time free; at the business is the default
+      ...(query.place === "customer" ? { place: query.place } : {}),
     });
     return this.http.get<VisitSlot[]>(`/public/availability?${params.toString()}`);
+  }
+
+  // R640: booking by time first — when anything can start on a day
+  getOpenStarts(query: OpenStartsQuery) {
+    const params = new URLSearchParams({
+      date: query.date,
+      ...(query.locationId ? { locationId: query.locationId } : {}),
+      ...(query.holdId ? { holdId: query.holdId } : {}),
+      ...(query.place === "customer" ? { place: query.place } : {}),
+    });
+    return this.http.get<string[]>(`/public/availability/starts?${params.toString()}`);
+  }
+
+  // R640: what still fits at the start chosen first
+  getStartFit(query: StartFitQuery) {
+    const params = new URLSearchParams({
+      date: query.date,
+      time: query.time,
+      ...(query.serviceIds.length > 0 ? { serviceIds: query.serviceIds.join(",") } : {}),
+      ...(query.locationId ? { locationId: query.locationId } : {}),
+      ...(query.holdId ? { holdId: query.holdId } : {}),
+      ...(query.place === "customer" ? { place: query.place } : {}),
+    });
+    return this.http.get<StartFit>(`/public/availability/at?${params.toString()}`);
   }
 
   // R250: hold the time just picked; 409 = someone else got it first
@@ -108,6 +137,11 @@ export class PublicApiClient {
 
   cancelAppointment(token: string) {
     return this.http.post<Visit>(`/public/manage/${token}/cancel`);
+  }
+
+  // R610: "I'll be there", from the reminder's link
+  confirmAppointment(token: string) {
+    return this.http.post<Visit>(`/public/manage/${token}/confirm`);
   }
 
   resendMagicLink(payload: ResendMagicLinkRequest) {

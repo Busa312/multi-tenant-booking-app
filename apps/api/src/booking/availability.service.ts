@@ -1,5 +1,13 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import type { AvailabilitySlot, BookingConflict, VisitSlot } from "@booking/shared-types";
+import type {
+  AvailabilitySlot,
+  BookingConflict,
+  OpenStartsQuery,
+  StartFit,
+  StartFitQuery,
+  VisitPlace,
+  VisitSlot,
+} from "@booking/shared-types";
 import type { Prisma } from "../../generated/prisma/index.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { serializeLocalizedText } from "../common/serializers.js";
@@ -8,11 +16,13 @@ import {
   addDaysToDateString,
   dayOfWeekForDateString,
   parseDateOnly,
+  parseTimeOfDay,
   zonedDateString,
   zonedTimeToUtc,
 } from "../common/timezone.js";
 import { resolveServiceLines, totalDurationMinutes, validateServiceIds } from "./service-lines.js";
-import { VISIT_GAP_STEP_MINUTES } from "./booking-rules.js";
+import { MAX_SERVICES_PER_BOOKING, MAX_TRAVEL_MINUTES, VISIT_GAP_STEP_MINUTES } from "./booking-rules.js";
+import { assertOfferedAt, offeredAt, padded } from "./service-place.js";
 import { dayWorkload, fairOrder, type DayWorkload } from "./fair-assignment.js";
 import { AvailabilityCacheService } from "./availability-cache.service.js";
 import { workingWindows } from "./working-hours.js";
@@ -22,6 +32,7 @@ import {
   planVisits,
   type PlannedVisit,
   type PlannerInput,
+  type PlannerUnit,
   type ProfessionalSchedule,
 } from "./visit-planner.js";
 
@@ -47,6 +58,8 @@ export interface AvailabilityInput {
   date: string;
 
   excludeAppointmentId?: string;
+  // R630: a home visit keeps the salon's travel time free around it
+  place?: VisitPlace;
 }
 
 export interface ConflictCheckInput {
@@ -55,6 +68,8 @@ export interface ConflictCheckInput {
   endAt: Date;
 
   excludeAppointmentId?: string;
+  // R630: travel minutes the booking being checked keeps free around itself
+  travelMinutes?: number;
 }
 
 /** R200: one link in a visit chain, before a professional is chosen for it. */
@@ -73,6 +88,10 @@ export interface VisitPlanInput {
   date: string;
   // R80: a visit being moved doesn't block itself
   excludeVisitId?: string;
+  // R630: at the customer's address: no branch, and travel time kept free.
+  // `travelMinutes` overrides the salon's setting (a move keeps its snapshot).
+  place?: VisitPlace;
+  travelMinutes?: number;
   // R250: the customer's own hold doesn't block their own booking
   excludeHoldId?: string | null;
   /**
@@ -82,6 +101,8 @@ export interface VisitPlanInput {
    * calendar (R120).
    */
   keepExistingPairings?: boolean;
+  /** A staff booking in the CMS: not bound by the online rules (R280–R300). */
+  staff?: boolean;
 }
 
 export interface VisitSlotQuery {
@@ -92,11 +113,44 @@ export interface VisitSlotQuery {
   date: string;
   /** R250: the asker's own hold, so the time they're holding stays on their list. */
   holdId?: string | null;
+  /** R630: omitted = at the business. Part of the cache key, like everything here. */
+  place?: VisitPlace;
+}
+
+/** One local day to plan on, whatever is being planned. */
+interface DayInput {
+  date: string;
+  place?: VisitPlace;
+  travelMinutes?: number;
+  excludeVisitId?: string;
+  excludeHoldId?: string | null;
+  /** A staff booking in the CMS: not bound by the online rules (R280–R300). */
+  staff?: boolean;
+}
+
+interface DayRules {
+  date: string;
+  timezone: string;
+  noticeMs: number;
+  padMinutes: number;
+  /** R290: false = past the salon's horizon, nothing is bookable. */
+  open: boolean;
+  /** The planner input with no units or schedules yet. */
+  base: PlannerInput;
 }
 
 const unique = <T>(values: Iterable<T>): T[] => [...new Set(values)];
 
 const overlaps = (a: Instant, b: Instant): boolean => a.start < b.end && b.start < a.end;
+
+/** R630: a booking or hold as the time it keeps from others — itself plus its travel. */
+const paddedInstant = (row: { startAt: Date; endAt: Date; travelMinutes: number }): Instant => {
+  const { start, end } = padded(row.startAt, row.endAt, row.travelMinutes);
+  return { start: new Date(start), end: new Date(end) };
+};
+
+/** R630: day queries reach this far past the day, so padding across midnight is seen. */
+const TRAVEL_REACH_MS = MAX_TRAVEL_MINUTES * 60_000;
 
 function isCovered(start: Date, end: Date, windows: Instant[]): boolean {
   let reach = start.getTime();
@@ -122,10 +176,13 @@ export class AvailabilityService {
     validateServiceIds(input.serviceIds);
 
     return this.prisma.forTenant(async (tx) => {
-      const { timezone } = await tx.tenant.findUniqueOrThrow({
+      const { timezone, travelBufferMinutes } = await tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
-        select: { timezone: true },
+        select: { timezone: true, travelBufferMinutes: true },
       });
+      // R630: a home visit has no branch, and keeps travel time free around it
+      const place = input.place ?? "business";
+      const pad = place === "customer" ? travelBufferMinutes * 60_000 : 0;
 
       // R120: a deactivated (or unknown) service yields no availability at all
 
@@ -135,16 +192,16 @@ export class AvailabilityService {
             select: { serviceId: true, durationMinutes: true, price: true },
           })
         : [];
-      const durationMinutes = totalDurationMinutes(
-        await resolveServiceLines(tx, tenantId, input.serviceIds, existing),
-      );
+      const lines = await resolveServiceLines(tx, tenantId, input.serviceIds, existing);
+      assertOfferedAt(lines, place, new Set(existing.map((line) => line.serviceId)));
+      const durationMinutes = totalDurationMinutes(lines);
 
       const candidates = await this.resolveCandidates(
         tx,
         tenantId,
         input.serviceIds,
         input.professionalId ?? null,
-        input.locationId ?? null,
+        place === "customer" ? null : (input.locationId ?? null),
       );
       if (candidates.length === 0) {
         return [];
@@ -157,10 +214,13 @@ export class AvailabilityService {
 
       const scoped = { OR: [...(ids.length > 0 ? [{ professionalId: { in: ids } }] : []), { professionalId: null }] };
 
+      // R630: reach past the day by the longest travel time, so padding across midnight counts
+      const reachStart = new Date(dayStart.getTime() - TRAVEL_REACH_MS - pad);
+      const reachEnd = new Date(dayEnd.getTime() + TRAVEL_REACH_MS + pad);
       const [businessHours, timeOff, holds, appointments] = await Promise.all([
         tx.businessHours.findMany({ where: { tenantId, dayOfWeek: dayOfWeekForDateString(date), ...scoped } }),
-        tx.timeOff.findMany({ where: { tenantId, ...scoped, startAt: { lt: dayEnd }, endAt: { gt: dayStart } } }),
-        this.liveHolds(tx, tenantId, ids, dayStart, dayEnd),
+        tx.timeOff.findMany({ where: { tenantId, ...scoped, startAt: { lt: reachEnd }, endAt: { gt: reachStart } } }),
+        this.liveHolds(tx, tenantId, ids, reachStart, reachEnd),
         tx.appointment.findMany({
           where: {
             tenantId,
@@ -169,13 +229,13 @@ export class AvailabilityService {
               ...(includeUnassigned ? [{ professionalId: null }] : []),
             ],
             status: { not: "cancelled" },
-            startAt: { lt: dayEnd },
-            endAt: { gt: dayStart },
+            startAt: { lt: reachEnd },
+            endAt: { gt: reachStart },
             // R80: an appointment being moved doesn't block itself
 
             ...(input.excludeAppointmentId ? { id: { not: input.excludeAppointmentId } } : {}),
           },
-          select: { professionalId: true, startAt: true, endAt: true },
+          select: { professionalId: true, startAt: true, endAt: true, travelMinutes: true },
         }),
       ]);
 
@@ -188,13 +248,10 @@ export class AvailabilityService {
           ...timeOff
             .filter((block) => block.professionalId === null || block.professionalId === candidate.id)
             .map((block) => ({ start: block.startAt, end: block.endAt })),
-          ...appointments
-            .filter((appointment) => appointment.professionalId === candidate.id)
-            .map((appointment) => ({ start: appointment.startAt, end: appointment.endAt })),
+          // R630: each with its own travel time
+          ...appointments.filter((appointment) => appointment.professionalId === candidate.id).map(paddedInstant),
           // R250: a customer is finishing a booking here
-          ...holds
-            .filter((hold) => hold.professionalId === candidate.id)
-            .map((hold) => ({ start: hold.startAt, end: hold.endAt })),
+          ...holds.filter((hold) => hold.professionalId === candidate.id).map(paddedInstant),
         ];
 
         for (const window of windows) {
@@ -203,7 +260,9 @@ export class AvailabilityService {
             const start = zonedTimeToUtc(date, minute, timezone);
             const end = new Date(start.getTime() + durationMinutes * 60_000);
             if (start < now) continue;
-            if (busy.some((interval) => overlaps({ start, end }, interval))) continue;
+            // R630: a home visit's own travel must be free too (only the visit sits in the window)
+            const kept = { start: new Date(start.getTime() - pad), end: new Date(end.getTime() + pad) };
+            if (busy.some((interval) => overlaps(kept, interval))) continue;
             slots.push({ startAt: start.toISOString(), endAt: end.toISOString(), professionalId: candidate.id });
           }
         }
@@ -216,6 +275,11 @@ export class AvailabilityService {
   async findConflictsIn(tx: Prisma.TransactionClient, input: ConflictCheckInput): Promise<BookingConflict[]> {
     const { tenantId } = this.tenantContext.current;
     const { professionalId, startAt, endAt } = input;
+    // R630: what this booking keeps free (itself plus its travel), and how far
+    // to look for others whose own travel could reach it
+    const kept = paddedInstant({ startAt, endAt, travelMinutes: input.travelMinutes ?? 0 });
+    const reachStart = new Date(kept.start.getTime() - TRAVEL_REACH_MS);
+    const reachEnd = new Date(kept.end.getTime() + TRAVEL_REACH_MS);
 
     const { timezone } = await tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
@@ -232,21 +296,24 @@ export class AvailabilityService {
       OR: [...(professionalId ? [{ professionalId }] : []), { professionalId: null }],
     };
 
-    const [timeOff, holds, appointments] = await Promise.all([
-      tx.timeOff.findMany({ where: { tenantId, ...scoped, startAt: { lt: endAt }, endAt: { gt: startAt } } }),
-      professionalId ? this.liveHolds(tx, tenantId, [professionalId], startAt, endAt) : Promise.resolve([]),
+    const [timeOff, holdRows, appointmentRows] = await Promise.all([
+      tx.timeOff.findMany({ where: { tenantId, ...scoped, startAt: { lt: kept.end }, endAt: { gt: kept.start } } }),
+      professionalId ? this.liveHolds(tx, tenantId, [professionalId], reachStart, reachEnd) : Promise.resolve([]),
       tx.appointment.findMany({
         where: {
           tenantId,
           professionalId,
           status: { not: "cancelled" },
-          startAt: { lt: endAt },
-          endAt: { gt: startAt },
+          startAt: { lt: reachEnd },
+          endAt: { gt: reachStart },
           ...(input.excludeAppointmentId ? { id: { not: input.excludeAppointmentId } } : {}),
         },
-        select: { userName: true, startAt: true, endAt: true },
+        select: { userName: true, startAt: true, endAt: true, travelMinutes: true },
       }),
     ]);
+    // R630: a clash counts when either side's travel reaches the other
+    const appointments = appointmentRows.filter((row) => overlaps(kept, paddedInstant(row)));
+    const holds = holdRows.filter((row) => overlaps(kept, paddedInstant(row)));
 
     const conflicts: BookingConflict[] = appointments.map((appointment) => ({
       type: "appointment",
@@ -334,6 +401,9 @@ export class AvailabilityService {
     return this.prisma.forTenant(async (tx) => {
       // R120: a deactivated (or unknown) service is refused here
       const lines = await resolveServiceLines(tx, tenantId, query.serviceIds);
+      // R630: one visit, one place
+      const place = query.place ?? "business";
+      assertOfferedAt(lines, place);
       const units: VisitUnitSpec[] = lines.map((line, index) => ({
         durationMinutes: line.durationMinutes,
         serviceIds: [line.serviceId],
@@ -342,9 +412,10 @@ export class AvailabilityService {
       // The planner's load already read the tenant's notice; reused for the cache.
       const { planner, starts, noticeMs } = await this.loadVisitPlanner(tx, {
         units,
-        locationId: query.locationId,
+        locationId: place === "customer" ? null : query.locationId,
         date: query.date,
         excludeHoldId: query.holdId ?? null,
+        place,
       });
       const slots = AvailabilityService.toVisitSlots(planVisits(planner, starts), units);
       await this.cache.store(cached.key, { noticeMs, slots });
@@ -368,6 +439,186 @@ export class AvailabilityService {
     return planVisitAt(planner, startAt.getTime());
   }
 
+  /**
+   * R640: booking by time first — every start on `date` at which at least one
+   * bookable service (at the place and branch) can begin, for whoever performs
+   * it. The services that fit a chosen start come from `computeStartFit`.
+   */
+  async computeOpenStarts(query: OpenStartsQuery): Promise<string[]> {
+    return this.prisma.forTenant(async (tx) => {
+      const day = await this.loadOfferedDay(tx, query, []);
+      if (!day) return [];
+      const memos = day.offered.map(() => new Set<string>());
+      return day.starts
+        .filter((start) =>
+          day.offered.some((offer, index) =>
+            planVisitAt({ ...day.planner, units: [offer.unit] }, start, memos[index]) !== null,
+          ),
+        )
+        .map((start) => new Date(start).toISOString());
+    });
+  }
+
+  /**
+   * R640: at one chosen start, whether the services picked so far still fit,
+   * which others could be added after them, and who could do them all alone.
+   * Each answer is the same planner the booking itself runs (R200/R220/R630).
+   */
+  async computeStartFit(query: StartFitQuery): Promise<StartFit> {
+    if (query.serviceIds.length > 0) validateServiceIds(query.serviceIds);
+    let minutes: number;
+    try {
+      minutes = parseTimeOfDay(query.time);
+    } catch {
+      throw new BadRequestException("time must be HH:mm");
+    }
+
+    return this.prisma.forTenant(async (tx) => {
+      const day = await this.loadOfferedDay(tx, query, query.serviceIds);
+      const none: StartFit = { fits: query.serviceIds.length === 0, serviceIds: [], professionalIds: [] };
+      if (!day || !day.chosen) return { ...none, fits: false };
+
+      const start = zonedTimeToUtc(day.date, minutes, day.timezone).getTime();
+      const chosen = day.chosen;
+      const fitsWith = (units: PlannerUnit[]) => planVisitAt({ ...day.planner, units }, start) !== null;
+
+      const fits = chosen.length === 0 || fitsWith(chosen);
+      const room = fits && chosen.length < MAX_SERVICES_PER_BOOKING;
+      const serviceIds = room
+        ? day.offered
+            .filter((offer) => !query.serviceIds.includes(offer.serviceId) && fitsWith([...chosen, offer.unit]))
+            .map((offer) => offer.serviceId)
+        : [];
+      // People who perform every picked service — then only those free for all of it at that start
+      const allRounders = chosen.length === 0 ? [] : chosen.reduce<string[]>(
+        (people, unit) => people.filter((id) => unit.candidates.includes(id)),
+        chosen[0]?.candidates ?? [],
+      );
+      const professionalIds = fits
+        ? allRounders.filter((id) => fitsWith(chosen.map((unit) => ({ ...unit, candidates: [id] }))))
+        : [];
+      return { fits, serviceIds, professionalIds };
+    });
+  }
+
+  /**
+   * R640: one day loaded for every service bookable online at the place (R630)
+   * and branch (R150): each as a one-service planner unit, plus the services
+   * already picked, in order (null when one of them can't be booked here).
+   * Null when the day is past the salon's horizon (R290) or nothing is bookable.
+   */
+  private async loadOfferedDay(
+    tx: Prisma.TransactionClient,
+    query: { date: string; locationId?: string | null; place?: VisitPlace; holdId?: string | null },
+    chosenIds: readonly string[],
+  ): Promise<{
+    date: string;
+    timezone: string;
+    planner: PlannerInput;
+    starts: number[];
+    offered: { serviceId: string; unit: PlannerUnit }[];
+    chosen: PlannerUnit[] | null;
+  } | null> {
+    const { tenantId } = this.tenantContext.current;
+    const place = query.place ?? "business";
+    const input: DayInput = { date: query.date, place, excludeHoldId: query.holdId ?? null };
+    const rules = await this.dayRules(tx, input);
+    if (!rules.open) return null;
+
+    // R120: active services only; R630: offered at this place
+    const services = (
+      await tx.service.findMany({
+        where: { tenantId, isActive: true },
+        select: { id: true, durationMinutes: true, place: true },
+        orderBy: [{ position: "asc" }, { name: "asc" }],
+      })
+    ).filter((service) => offeredAt(service.place, place));
+    const byId = new Map(services.map((service) => [service.id, service]));
+    if (chosenIds.some((id) => !byId.has(id))) {
+      throw new BadRequestException("a picked service isn't bookable here");
+    }
+
+    // One unit per offered service, then the picked ones: one candidates query for all
+    const units: VisitUnitSpec[] = [...services.map((service) => service.id), ...chosenIds].map((id) => ({
+      durationMinutes: byId.get(id)?.durationMinutes ?? 0,
+      serviceIds: [id],
+      professionalId: null,
+    }));
+    const candidates = await this.visitCandidates(tx, tenantId, {
+      units,
+      locationId: place === "customer" ? null : (query.locationId ?? null),
+      date: query.date,
+    });
+    const ids = unique(candidates.flat());
+    if (ids.length === 0) return null;
+
+    const day = await this.daySchedules(tx, rules, input, ids);
+    const toUnit = (index: number): PlannerUnit => ({
+      durationMinutes: units[index]?.durationMinutes ?? 0,
+      // R450: the same fair order the booking uses
+      candidates: fairOrder(candidates[index] ?? [], day.loads, rules.date),
+    });
+    const offered = services
+      .map((service, index) => ({ serviceId: service.id, unit: toUnit(index) }))
+      // R240: nobody performs it here — never offered
+      .filter((offer) => offer.unit.candidates.length > 0);
+    const chosen = chosenIds.map((_, index) => toUnit(services.length + index));
+    return {
+      date: rules.date,
+      timezone: rules.timezone,
+      planner: { ...rules.base, schedules: day.schedules },
+      starts: day.starts,
+      offered,
+      chosen: chosen.some((unit) => unit.candidates.length === 0) ? null : chosen,
+    };
+  }
+
+  /**
+   * "Anyone available" on a staff booking in the CMS: the qualified
+   * professional free for the whole booking at `time`, chosen as R450 chooses
+   * for customers (least of their day booked first). Null when nobody is —
+   * staff then pick someone, and may book over a clash (R60). The booking is
+   * one appointment, so one person does all its services. Staff aren't bound
+   * by the online rules (R280–R300).
+   */
+  async pickProfessionalAt(input: {
+    serviceIds: string[];
+    locationId: string | null;
+    date: string;
+    time: string;
+    place?: VisitPlace;
+  }): Promise<string | null> {
+    return this.prisma.forTenant((tx) => this.pickProfessionalAtIn(tx, input));
+  }
+
+  /** As pickProfessionalAt, inside the caller's transaction (R650: it sees the rows imported before it). */
+  async pickProfessionalAtIn(
+    tx: Prisma.TransactionClient,
+    input: { serviceIds: string[]; locationId: string | null; date: string; time: string; place?: VisitPlace },
+  ): Promise<string | null> {
+    validateServiceIds(input.serviceIds);
+    let minutes: number;
+    try {
+      minutes = parseTimeOfDay(input.time);
+    } catch {
+      throw new BadRequestException("time must be HH:mm");
+    }
+    const { tenantId } = this.tenantContext.current;
+    const place = input.place ?? "business";
+
+    const lines = await resolveServiceLines(tx, tenantId, input.serviceIds);
+    assertOfferedAt(lines, place);
+    const { planner, timezone } = await this.loadVisitPlanner(tx, {
+      units: [{ durationMinutes: totalDurationMinutes(lines), serviceIds: input.serviceIds, professionalId: null }],
+      locationId: place === "customer" ? null : input.locationId,
+      date: input.date,
+      place,
+      staff: true,
+    });
+    const plan = planVisitAt(planner, zonedTimeToUtc(input.date, minutes, timezone).getTime());
+    return plan?.units[0]?.professionalId ?? null;
+  }
+
   /** Wire shape: units merged into the appointments they'll become (R200). */
   static toVisitSlots(plans: readonly PlannedVisit[], units: readonly VisitUnitSpec[]): VisitSlot[] {
     return plans.map((plan) => ({
@@ -389,59 +640,113 @@ export class AvailabilityService {
   private async loadVisitPlanner(
     tx: Prisma.TransactionClient,
     input: VisitPlanInput,
-  ): Promise<{ planner: PlannerInput; starts: number[]; noticeMs: number }> {
+  ): Promise<{ planner: PlannerInput; starts: number[]; noticeMs: number; timezone: string }> {
     const { tenantId } = this.tenantContext.current;
-    const date = this.validateDate(input.date);
-
-    const { timezone, maxVisitGapMinutes, minBookingNoticeMinutes, maxBookingAdvanceDays } =
-      await tx.tenant.findUniqueOrThrow({
-        where: { id: tenantId },
-        select: { timezone: true, maxVisitGapMinutes: true, minBookingNoticeMinutes: true, maxBookingAdvanceDays: true },
-      });
-
-    const noticeMs = minBookingNoticeMinutes * 60_000;
-    const emptyPlanner: PlannerInput = {
-      units: [],
-      schedules: new Map(),
-      maxGapMinutes: maxVisitGapMinutes,
-      gapStepMinutes: VISIT_GAP_STEP_MINUTES,
-      // R280: nothing starts sooner than the salon's notice
-      notBefore: Date.now() + noticeMs,
-    };
-    // R290: nothing on a day past the salon's horizon (counted from today on its clock)
-    const lastBookableDate = addDaysToDateString(zonedDateString(new Date(), timezone), maxBookingAdvanceDays);
-    if (date > lastBookableDate) {
-      return { planner: emptyPlanner, starts: [], noticeMs };
+    const rules = await this.dayRules(tx, input);
+    const timezone = rules.timezone;
+    if (!rules.open) {
+      return { planner: rules.base, starts: [], noticeMs: rules.noticeMs, timezone };
     }
 
     const candidates = await this.visitCandidates(tx, tenantId, input);
     // R240: a unit nobody can perform means the visit can't be planned at all.
     if (candidates.some((list) => list.length === 0)) {
-      return { planner: emptyPlanner, starts: [], noticeMs };
+      return { planner: rules.base, starts: [], noticeMs: rules.noticeMs, timezone };
     }
 
-    const ids = unique(candidates.flat());
+    const day = await this.daySchedules(tx, rules, input, unique(candidates.flat()));
+    return {
+      planner: {
+        ...rules.base,
+        // R450: "any professional" goes to the least-booked first. A unit with a
+        // chosen professional has one candidate, so this only orders real choices.
+        units: input.units.map((unit, index) => ({
+          durationMinutes: unit.durationMinutes,
+          candidates: fairOrder(candidates[index] ?? [], day.loads, rules.date),
+        })),
+        schedules: day.schedules,
+      },
+      starts: day.starts,
+      noticeMs: rules.noticeMs,
+      timezone,
+    };
+  }
+
+  /** The salon's rules for one local day — before anyone's schedule is read. */
+  private async dayRules(tx: Prisma.TransactionClient, input: DayInput): Promise<DayRules> {
+    const { tenantId } = this.tenantContext.current;
+    const date = this.validateDate(input.date);
+
+    const { timezone, maxVisitGapMinutes, minBookingNoticeMinutes, maxBookingAdvanceDays, travelBufferMinutes } =
+      await tx.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        select: {
+          timezone: true,
+          maxVisitGapMinutes: true,
+          minBookingNoticeMinutes: true,
+          maxBookingAdvanceDays: true,
+          travelBufferMinutes: true,
+        },
+      });
+    // R630: a home visit keeps travel free around it — the salon's setting, or
+    // the snapshot of a booking being moved
+    const padMinutes = input.place === "customer" ? (input.travelMinutes ?? travelBufferMinutes) : 0;
+
+    // Staff in the CMS are bound by none of R280–R300
+    const noticeMs = input.staff ? 0 : minBookingNoticeMinutes * 60_000;
+    // R290: nothing on a day past the salon's horizon (counted from today on its clock)
+    const lastBookableDate = addDaysToDateString(zonedDateString(new Date(), timezone), maxBookingAdvanceDays);
+    return {
+      date,
+      timezone,
+      noticeMs,
+      padMinutes,
+      open: input.staff === true || date <= lastBookableDate,
+      base: {
+        units: [],
+        schedules: new Map(),
+        maxGapMinutes: maxVisitGapMinutes,
+        gapStepMinutes: VISIT_GAP_STEP_MINUTES,
+        // R280: nothing starts sooner than the salon's notice
+        notBefore: Date.now() + noticeMs,
+        padMinutes,
+      },
+    };
+  }
+
+  /** These professionals' open hours and commitments on the day, and the day's candidate start times. */
+  private async daySchedules(
+    tx: Prisma.TransactionClient,
+    rules: DayRules,
+    input: DayInput,
+    ids: string[],
+  ): Promise<{ schedules: Map<string, ProfessionalSchedule>; loads: Map<string, DayWorkload>; starts: number[] }> {
+    const { tenantId } = this.tenantContext.current;
+    const { date, timezone, padMinutes } = rules;
     const dayStart = zonedTimeToUtc(date, 0, timezone);
     const dayEnd = zonedTimeToUtc(addDaysToDateString(date, 1), 0, timezone);
     const scoped = { OR: [{ professionalId: { in: ids } }, { professionalId: null }] };
 
+    // R630: reach past the day by the longest travel time, so padding across midnight counts
+    const reachStart = new Date(dayStart.getTime() - TRAVEL_REACH_MS - padMinutes * 60_000);
+    const reachEnd = new Date(dayEnd.getTime() + TRAVEL_REACH_MS + padMinutes * 60_000);
     const [businessHours, timeOff, holds, appointments] = await Promise.all([
       tx.businessHours.findMany({ where: { tenantId, dayOfWeek: dayOfWeekForDateString(date), ...scoped } }),
-      tx.timeOff.findMany({ where: { tenantId, ...scoped, startAt: { lt: dayEnd }, endAt: { gt: dayStart } } }),
-      this.liveHolds(tx, tenantId, ids, dayStart, dayEnd, input.excludeHoldId ?? null),
+      tx.timeOff.findMany({ where: { tenantId, ...scoped, startAt: { lt: reachEnd }, endAt: { gt: reachStart } } }),
+      this.liveHolds(tx, tenantId, ids, reachStart, reachEnd, input.excludeHoldId ?? null),
       tx.appointment.findMany({
         where: {
           tenantId,
           professionalId: { in: ids },
           status: { not: "cancelled" },
-          startAt: { lt: dayEnd },
-          endAt: { gt: dayStart },
+          startAt: { lt: reachEnd },
+          endAt: { gt: reachStart },
           // An explicit OR: `visitId: { not: X }` alone would also drop every
           // row whose visit_id is NULL (SQL's <> never matches NULL), i.e.
           // every staff booking — which must still block the slot.
           ...(input.excludeVisitId ? { OR: [{ visitId: null }, { visitId: { not: input.excludeVisitId } }] } : {}),
         },
-        select: { professionalId: true, startAt: true, endAt: true },
+        select: { professionalId: true, startAt: true, endAt: true, travelMinutes: true },
       }),
     ]);
 
@@ -455,14 +760,13 @@ export class AvailabilityService {
       const away = timeOff
         .filter((block) => block.professionalId === null || block.professionalId === id)
         .map((block) => ({ start: block.startAt.getTime(), end: block.endAt.getTime() }));
+      // R630: each with its own travel time — also what R450 counts as a busy day
       const booked = [
         ...appointments
           .filter((appointment) => appointment.professionalId === id)
-          .map((appointment) => ({ start: appointment.startAt.getTime(), end: appointment.endAt.getTime() })),
+          .map((appointment) => padded(appointment.startAt, appointment.endAt, appointment.travelMinutes)),
         // R250: another customer is finishing a booking here
-        ...holds
-          .filter((hold) => hold.professionalId === id)
-          .map((hold) => ({ start: hold.startAt.getTime(), end: hold.endAt.getTime() })),
+        ...holds.filter((hold) => hold.professionalId === id).map((hold) => padded(hold.startAt, hold.endAt, hold.travelMinutes)),
       ];
       schedules.set(id, { windows, busy: [...away, ...booked] });
       // R450: how full their day already is, for the fair order below
@@ -473,21 +777,7 @@ export class AvailabilityService {
     for (let minute = 0; minute < 24 * 60; minute += SLOT_GRANULARITY_MINUTES) {
       starts.push(zonedTimeToUtc(date, minute, timezone).getTime());
     }
-
-    return {
-      planner: {
-        ...emptyPlanner,
-        // R450: "any professional" goes to the least-booked first. A unit with a
-        // chosen professional has one candidate, so this only orders real choices.
-        units: input.units.map((unit, index) => ({
-          durationMinutes: unit.durationMinutes,
-          candidates: fairOrder(candidates[index] ?? [], loads, date),
-        })),
-        schedules,
-      },
-      starts,
-      noticeMs,
-    };
+    return { schedules, loads, starts };
   }
 
   /** For each unit, the professionals allowed to perform it (by name; `fairOrder` decides the real order, R450). */
@@ -548,7 +838,7 @@ export class AvailabilityService {
     from: Date,
     to: Date,
     excludeHoldId: string | null = null,
-  ): Promise<{ professionalId: string; startAt: Date; endAt: Date }[]> {
+  ): Promise<{ professionalId: string; startAt: Date; endAt: Date; travelMinutes: number }[]> {
     if (professionalIds.length === 0) {
       return Promise.resolve([]);
     }
@@ -561,7 +851,7 @@ export class AvailabilityService {
         endAt: { gt: from },
         ...(excludeHoldId ? { holdId: { not: excludeHoldId } } : {}),
       },
-      select: { professionalId: true, startAt: true, endAt: true },
+      select: { professionalId: true, startAt: true, endAt: true, travelMinutes: true },
     });
   }
 

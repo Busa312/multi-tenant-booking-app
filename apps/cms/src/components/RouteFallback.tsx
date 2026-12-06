@@ -14,7 +14,7 @@ export function RouteFallback() {
 
   return (
     <div className="grid min-h-dvh place-items-center" role="status" aria-live="polite">
-      <div className="flex flex-col items-center gap-3 text-base-content/60">
+      <div className="flex flex-col items-center gap-3 text-base-content/70">
         <span className="loading loading-spinner loading-md text-primary" aria-hidden="true" />
         <span className="text-sm">{t("common.loading")}</span>
       </div>

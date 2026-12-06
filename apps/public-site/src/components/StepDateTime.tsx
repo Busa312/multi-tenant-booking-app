@@ -18,6 +18,10 @@ interface StepDateTimeProps {
   lastDate: string;
   locale: string;
   onPickDate: (date: string) => void;
+  /** Days the business is closed — greyed out in the day picker. */
+  isClosed: (date: string) => boolean;
+  /** The day shown turned out to have no times at all (the wizard may move on to the next open day). */
+  onNoTimes: () => void;
   onPickSlot: (slot: VisitSlot) => void;
   /** R250: the hold on the picked time is still being taken; Continue waits. */
   isHolding: boolean;
@@ -39,6 +43,8 @@ export function StepDateTime({
   lastDate,
   locale,
   onPickDate,
+  isClosed,
+  onNoTimes,
   onPickSlot,
   isHolding,
   slotTaken,
@@ -75,17 +81,22 @@ export function StepDateTime({
       professionalIds: draft.professionalIds,
       locationId: draft.locationId ?? undefined,
       date: draft.date,
+      // R630: a home visit's times keep travel free around them
+      place: draft.place ?? undefined,
       // R250: so the time this customer is holding stays on their own list
       holdId: holdId.current,
     }).then((result) => {
       if (cancelled) return;
       setSlots(result.ok ? result.slots : []);
+      if (result.ok && result.slots.length === 0) onNoTimes();
     });
 
     return () => {
       cancelled = true;
     };
-  }, [draft.serviceIds, draft.professionalIds, draft.locationId, draft.date, slotsVersion]);
+    // onNoTimes is read when a day's times come back, not watched: a new one each render mustn't refetch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.serviceIds, draft.professionalIds, draft.locationId, draft.place, draft.date, slotsVersion]);
 
   return (
     <section className={STEP}>
@@ -98,6 +109,7 @@ export function StepDateTime({
         timezone={timezone}
         locale={locale}
         onPick={onPickDate}
+        isClosed={isClosed}
         t={t}
       />
 
@@ -116,11 +128,14 @@ export function StepDateTime({
         <p className={STATUS_TEXT}>{t("booking.time.noSlots")}</p>
       ) : (
         <SlotGrid
-          slots={slots}
+          startAts={slots.map((slot) => slot.startAt)}
           selectedStartAt={draft.slot?.startAt ?? null}
           timezone={timezone}
           locale={locale}
-          onPick={onPickSlot}
+          onPick={(startAt) => {
+            const slot = slots.find((candidate) => candidate.startAt === startAt);
+            if (slot) onPickSlot(slot);
+          }}
           t={t}
         />
       )}

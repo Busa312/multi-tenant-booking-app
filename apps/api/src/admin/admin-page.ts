@@ -117,6 +117,14 @@ button.danger.armed { background:var(--error); color:#fff; border-color:var(--er
 .add-plan { margin-top:24px; padding-top:20px; border-top:1px solid var(--rule); }
 .add-plan h3 { font-size:16px; margin:0 0 12px; }
 .add-plan .flags { display:flex; gap:20px; flex-wrap:wrap; margin-top:14px; }
+.salon-name button { display:block; margin-top:4px; padding:3px 8px; font-size:12px; }
+.pill.ready, .pill.imported { background:#e3f1e8; border-color:#b9dcc6; color:var(--ok); }
+.pill.clash { background:var(--accent); border-color:var(--accent); }
+.pill.error { background:#f6e1df; border-color:#e6b9b4; color:var(--error); }
+.import-steps { margin:0 0 16px; padding-left:20px; color:var(--muted); font-size:14px; }
+.import-file { margin-top:16px; max-width:420px; }
+.import-rows .msg { max-width:340px; overflow-wrap:anywhere; }
+#import-summary { font-weight:600; margin:20px 0 12px; }
 [hidden] { display:none !important; }
 </style>
 </head>
@@ -231,6 +239,35 @@ button.danger.armed { background:var(--error); color:#fff; border-color:var(--er
     </div>
    </div>
 
+   <div class="page" data-page="import" hidden>
+    <div class="card">
+      <h2 id="import-title">Import bookings</h2>
+      <p class="hint">A salon's upcoming bookings from a spreadsheet (R650), entered as if staff had booked them in the CMS: duration and price from the salon's services, reminders as usual. Past rows and bookings already in the calendar are skipped, so a file can be imported again after fixing a few rows.</p>
+      <ol class="import-steps">
+        <li>Download the salon's template: its services, team and branches are in the dropdowns. Send it to the salon, or copy their own sheet into it.</li>
+        <li>Choose the filled-in file (.xlsx, or CSV UTF-8) and check it: every row is tried, nothing is saved.</li>
+        <li>Fix what the check found, or leave those rows out, then import.</li>
+      </ol>
+      <div class="row"><button class="secondary" type="button" id="import-template">Download template</button><button class="link" type="button" id="import-back">Back to salons</button></div>
+      <label class="import-file">File <input type="file" id="import-file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+      <p class="error" id="import-error" role="alert" hidden></p>
+      <div class="actions"><button type="button" id="import-check" disabled>Check file</button></div>
+      <div id="import-result" hidden>
+        <p id="import-summary"></p>
+        <div class="scroll">
+          <table class="import-rows">
+            <thead><tr><th>Row</th><th>Result</th><th>When</th><th>Customer</th><th>Services</th><th>Professional</th><th>Details</th></tr></thead>
+            <tbody id="import-rows"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="import-pager" hidden></div>
+        <label class="choice" id="import-override-row"><input type="checkbox" id="import-override"> Book the clashing rows anyway, over the clash (as staff may)</label>
+        <div class="actions"><button type="button" id="import-commit">Import</button></div>
+        <p class="hint" id="import-commit-hint">Rows marked Problem or Already there are left out.</p>
+      </div>
+    </div>
+   </div>
+
    <div class="page" data-page="salons" hidden>
     <div class="card">
       <h2>Salons</h2>
@@ -262,8 +299,8 @@ let tenantsSeen = [];
 let contactsSeen = [];
 // Long lists are paged rather than scrolled.
 const PAGE_SIZE = 20;
-const pages = { tenants: 1, contacts: 1 };
-const PAGES = ["salons", "new-salon", "contacts", "plans"];
+const pages = { tenants: 1, contacts: 1, import: 1 };
+const PAGES = ["salons", "new-salon", "contacts", "plans", "import"];
 
 async function api(path, options) {
   const headers = options && options.body !== undefined ? { ...CSRF, "content-type": "application/json" } : CSRF;
@@ -290,7 +327,8 @@ function show(error, message) {
 // One section at a time, picked by the address's #fragment, so a reload stays put.
 function showPage() {
   const wanted = location.hash.slice(1);
-  const page = PAGES.includes(wanted) ? wanted : "salons";
+  // The import page is for one salon, chosen on the salons page; a reload goes back there.
+  const page = PAGES.includes(wanted) && (wanted !== "import" || importTenant) ? wanted : "salons";
   for (const section of document.querySelectorAll("[data-page]")) section.hidden = section.dataset.page !== page;
   for (const tab of document.querySelectorAll("[data-tab]")) {
     if (tab.dataset.tab === page) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
@@ -361,7 +399,12 @@ function renderTenants() {
   $("tenants").replaceChildren(...paged("tenants", tenants, "tenants-pager", tenants.length === 1 ? "salon" : "salons", renderTenants).map((tenant) => {
     const row = document.createElement("tr");
     const cell = (text) => { const td = document.createElement("td"); td.textContent = text; row.appendChild(td); return td; };
-    cell(tenant.name);
+    const name = cell(tenant.name);
+    name.className = "salon-name";
+    const importButton = document.createElement("button");
+    importButton.type = "button"; importButton.className = "secondary"; importButton.textContent = "Import bookings";
+    importButton.addEventListener("click", () => openImport(tenant));
+    name.appendChild(importButton);
     const site = cell("");
     const url = siteUrl(tenant.subdomain);
     if (url) {
@@ -384,7 +427,7 @@ function renderTenants() {
   $("tenants-empty").hidden = tenants.length > 0;
 }
 
-// R430/R480: a salon's subscription, with free use and a longer trial one click away.
+// R430/R480: a salon's subscription, with free use and free time one click away.
 function planCell(tenant) {
   const td = document.createElement("td");
   td.className = "plan";
@@ -398,7 +441,7 @@ function planCell(tenant) {
   detail.textContent = sub.status === "free" ? "Never charged"
     : sub.status === "trial" ? "Trial until " + until
     : !sub.paidThrough ? "Trial ended " + until
-    : planLabel(sub.planId) + " · paid until " + until;
+    : planLabel(sub.planId) + (sub.cancelAtPeriodEnd ? " · cancelled, ends " : " · paid until ") + until;
   td.appendChild(detail);
   // R500: who is outgrowing their plan
   const texts = document.createElement("small");
@@ -406,10 +449,17 @@ function planCell(tenant) {
   td.appendChild(texts);
   const actions = document.createElement("div");
   actions.className = "row";
-  const button = (label, body) => {
+  // confirmLabel: a second click is needed, the first only asks (as for the owner's password link).
+  const button = (label, body, confirmLabel) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "secondary"; b.textContent = label;
+    let confirming = false;
     b.addEventListener("click", async () => {
+      if (confirmLabel && !confirming) {
+        confirming = true;
+        b.textContent = confirmLabel;
+        return;
+      }
       b.disabled = true;
       try {
         await api("tenants/" + encodeURIComponent(tenant.id) + "/subscription", { method: "POST", body: JSON.stringify(body) });
@@ -417,17 +467,150 @@ function planCell(tenant) {
       } catch (error) {
         if (error.status === 401) { signedOut(); return; }
         b.disabled = false;
+        confirming = false;
+        b.textContent = label;
         alertError(error.message);
       }
     });
     actions.appendChild(b);
   };
   button(sub.free ? "End free use" : "Make free", { free: !sub.free });
-  if (!sub.free) button("+14 days trial", { extendTrialDays: 14 });
+  // R480: free time, added to the trial or to the paid months, whichever ends the access
+  if (!sub.free) {
+    button("+2 weeks free", { freePeriod: "2_weeks" });
+    button("+1 month free", { freePeriod: "1_month" });
+    button("+2 months free", { freePeriod: "2_months" });
+  }
   if (sub.status === "trial") button("End trial now", { endTrial: true });
+  // R470: cancelling as the owner would — no renewal; it ends with the paid month, and can be undone until then
+  if (sub.status === "active") {
+    if (sub.cancelAtPeriodEnd) button("Resume subscription", { cancelAtPeriodEnd: false });
+    else button("Cancel subscription", { cancelAtPeriodEnd: true }, "Confirm: cancel, ends " + until);
+  }
   td.appendChild(actions);
   return td;
 }
+
+// R650: a salon's upcoming bookings from a spreadsheet — its template, a check that saves nothing, then the import
+let importTenant = null;
+let importFile = null;
+let importResult = null;
+const OUTCOME = { ready: "Ready", imported: "Imported", duplicate: "Already there", clash: "Clash", error: "Problem" };
+// Problems first, so they're what the admin sees; each group in the file's order.
+const OUTCOME_ORDER = { error: 0, clash: 1, duplicate: 2, ready: 3, imported: 3 };
+// The request body's limit is 1 MiB, and base64 adds a third.
+const MAX_IMPORT_BYTES = 700 * 1024;
+
+function openImport(tenant) {
+  importTenant = tenant;
+  importFile = null;
+  importResult = null;
+  $("import-title").textContent = "Import bookings · " + tenant.name;
+  $("import-file").value = "";
+  $("import-override").checked = false;
+  show($("import-error"));
+  renderImport();
+  location.hash = "#import";
+  showPage();
+}
+
+function renderImport() {
+  $("import-check").disabled = !importFile;
+  const result = importResult;
+  $("import-result").hidden = !result;
+  if (!result) return;
+  const counts = result.counts;
+  const parts = [result.committed ? counts.imported + " imported" : counts.ready + " ready"];
+  if (counts.clash) parts.push(counts.clash + (result.committed ? " not imported: clash" : " with a clash"));
+  if (counts.duplicate) parts.push(counts.duplicate + " already in the calendar");
+  if (counts.error) parts.push(counts.error + (counts.error === 1 ? " problem" : " problems"));
+  $("import-summary").textContent = (result.committed ? "Done: " : "Checked " + result.rows.length + " rows: ") + parts.join(" · ") + ".";
+  const importable = counts.ready + ($("import-override").checked ? counts.clash : 0);
+  $("import-override-row").hidden = result.committed || counts.clash === 0;
+  $("import-commit").hidden = result.committed;
+  $("import-commit-hint").hidden = result.committed;
+  $("import-commit").disabled = importable === 0;
+  $("import-commit").textContent = "Import " + importable + (importable === 1 ? " booking" : " bookings");
+  const rows = result.rows.slice().sort((a, b) => OUTCOME_ORDER[a.outcome] - OUTCOME_ORDER[b.outcome] || a.row - b.row);
+  $("import-rows").replaceChildren(...paged("import", rows, "import-pager", "rows", renderImport).map((item) => {
+    const row = document.createElement("tr");
+    const cell = (text) => { const td = document.createElement("td"); td.textContent = text; row.appendChild(td); return td; };
+    cell(String(item.row));
+    const pill = document.createElement("span");
+    pill.className = "pill " + item.outcome;
+    pill.textContent = OUTCOME[item.outcome] || item.outcome;
+    cell("").appendChild(pill);
+    cell([item.date, item.time].filter(Boolean).join(" "));
+    cell(item.customer);
+    cell(item.services.join(", "));
+    cell(item.professional || "Whoever is free");
+    cell(item.message || "").className = "msg";
+    return row;
+  }));
+}
+
+async function runImport(commit) {
+  const button = commit ? $("import-commit") : $("import-check");
+  button.disabled = true;
+  show($("import-error"));
+  try {
+    importResult = await api("tenants/" + encodeURIComponent(importTenant.id) + "/import", {
+      method: "POST",
+      // The check never books over a clash, so every clash is shown; the choice applies to the import.
+      body: JSON.stringify({ fileName: importFile.name, data: importFile.data, commit, bookOverClashes: commit && $("import-override").checked }),
+    });
+    pages.import = 1;
+  } catch (error) {
+    if (error.status === 401) { signedOut(); return; }
+    show($("import-error"), error.message);
+  } finally {
+    button.disabled = false;
+    renderImport();
+  }
+}
+
+$("import-file").addEventListener("change", () => {
+  importFile = null;
+  importResult = null;
+  show($("import-error"));
+  renderImport();
+  const file = $("import-file").files[0];
+  if (!file) return;
+  if (file.size > MAX_IMPORT_BYTES) { show($("import-error"), "The file is bigger than 700 KB. Split it into smaller files."); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const url = String(reader.result);
+    importFile = { name: file.name, data: url.slice(url.indexOf(",") + 1) };
+    renderImport();
+  };
+  reader.onerror = () => show($("import-error"), "The file couldn't be read.");
+  reader.readAsDataURL(file);
+});
+$("import-check").addEventListener("click", () => runImport(false));
+$("import-commit").addEventListener("click", () => runImport(true));
+$("import-override").addEventListener("change", renderImport);
+$("import-back").addEventListener("click", () => { location.hash = "#salons"; });
+$("import-template").addEventListener("click", async () => {
+  const button = $("import-template");
+  button.disabled = true;
+  show($("import-error"));
+  try {
+    const response = await fetch("/admin/api/tenants/" + encodeURIComponent(importTenant.id) + "/import-template", { credentials: "same-origin", headers: CSRF });
+    if (response.status === 401) { signedOut(); return; }
+    if (!response.ok) throw new Error("The template couldn't be made (" + response.status + ").");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = "bookings-" + importTenant.subdomain + ".xlsx";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  } catch (error) {
+    show($("import-error"), error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 // R430: a fresh set-password link for the owner. Two clicks, since it emails them.
 function ownerCell(tenant) {

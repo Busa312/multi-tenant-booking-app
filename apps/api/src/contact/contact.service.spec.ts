@@ -1,7 +1,7 @@
 import type { ConfigService } from "@nestjs/config";
 import type { MailService } from "../notifications/mail.service.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
-import { ContactService } from "./contact.service.js";
+import { ContactService, notifyAddresses } from "./contact.service.js";
 
 const FORM = { name: "Nino", business: "Vake Nails", phone: "599123456", locale: "en" };
 
@@ -52,7 +52,24 @@ describe("ContactService", () => {
 
     const loud = setup({ CONTACT_NOTIFY_EMAIL: "staff@example.com" });
     await loud.service.submit(FORM);
-    expect(loud.mail.send).toHaveBeenCalledWith(expect.objectContaining({ to: "staff@example.com", kind: "contact_request" }));
+    expect(loud.mail.send).toHaveBeenCalledWith(expect.objectContaining({ to: ["staff@example.com"], kind: "contact_request" }));
+  });
+
+  it("emails every configured address — the team inbox and a person's own", async () => {
+    const both = setup({ CONTACT_NOTIFY_EMAIL: "contact@book-it.ge, owner@example.com" });
+    await both.service.submit(FORM);
+    expect(both.mail.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: ["contact@book-it.ge", "owner@example.com"], kind: "contact_request" }),
+    );
+  });
+
+  it("reads the address list forgivingly", () => {
+    expect(notifyAddresses(" contact@book-it.ge ; Contact@book-it.ge,, me@x.ge  not-an-address ")).toEqual([
+      "contact@book-it.ge",
+      "me@x.ge",
+    ]);
+    expect(notifyAddresses(undefined)).toEqual([]);
+    expect(notifyAddresses("")).toEqual([]);
   });
 
   it("redirects to the marketing site's page in the visitor's language, or nowhere if it isn't configured", () => {

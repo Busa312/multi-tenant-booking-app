@@ -84,7 +84,7 @@ export function PublicSiteSettingsPage() {
         {data && (
           <Card as="form" className="flex max-w-2xl flex-col gap-1 sm:p-6" onSubmit={handleSubmit} noValidate>
             <Eyebrow>{t("publicSite.languagesTitle")}</Eyebrow>
-            <p className="mt-1 mb-3 text-xs text-base-content/55">{t("publicSite.languagesHint")}</p>
+            <p className="mt-1 mb-3 text-sm text-base-content/70">{t("publicSite.languagesHint")}</p>
             <div className="mb-5 flex flex-col gap-1 border-b border-base-300 pb-5">
               {SUPPORTED_CONTENT_LOCALES.map((locale) => {
                 const isDefault = locale === data.enabledLocales[0];
@@ -128,7 +128,7 @@ export function PublicSiteSettingsPage() {
               onI18nChange={(titleI18n) => patch({ titleI18n })}
               placeholder={t("publicSite.titlePlaceholder")}
             />
-            <p className="-mt-2 mb-4 text-xs text-base-content/55">{t("publicSite.titleHint")}</p>
+            <p className="-mt-2 mb-4 text-sm text-base-content/70">{t("publicSite.titleHint")}</p>
 
             <LocalizedField
               id="public-description"
@@ -142,13 +142,13 @@ export function PublicSiteSettingsPage() {
               placeholder={t("publicSite.descriptionPlaceholder")}
               multiline
             />
-            <p className="-mt-2 mb-4 text-xs text-base-content/55">{t("publicSite.descriptionHint")}</p>
+            <p className="-mt-2 mb-4 text-sm text-base-content/70">{t("publicSite.descriptionHint")}</p>
 
             <div className="mt-2 flex items-center gap-3">
               <Button type="submit" disabled={saving}>
                 {saving ? t("common.saving") : t("common.save")}
               </Button>
-              {saved && <span className="inline-flex items-center gap-1 text-[13px] text-success">{t("publicSite.saved")}</span>}
+              {saved && <span className="inline-flex items-center gap-1 text-sm text-success">{t("publicSite.saved")}</span>}
             </div>
           </Card>
         )}

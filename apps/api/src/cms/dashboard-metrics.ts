@@ -122,6 +122,10 @@ export interface PeriodAppointmentRow {
  * after `periodStart` is new, everyone else is returning. Cancelled rows count
  * towards the cancellation rate only: a cancelled booking was never a visit
  * and makes nobody a client.
+ *
+ * Bookings and cancellations are counted the same way — a visit split across
+ * professionals once — so the dashboard's numbers add up: a booking is
+ * cancelled when every part of it is, and bookings + cancelled = bookingsMade.
  */
 export function summarizePeriod(
   rows: readonly PeriodAppointmentRow[],
@@ -131,6 +135,7 @@ export function summarizePeriod(
 ): DashboardPeriod {
   const kept = rows.filter((row) => row.status !== "cancelled");
 
+  const allVisits = new Set(rows.map((row) => row.visitId ?? row.id));
   const visits = new Set<string>();
   const onlineVisits = new Set<string>();
   const phones = new Set<string>();
@@ -156,10 +161,10 @@ export function summarizePeriod(
   return {
     bookings: visits.size,
     onlineBookings: onlineVisits.size,
-    appointments: rows.length,
+    bookingsMade: allVisits.size,
     completed: completedRows.length,
     noShows: rows.filter((row) => row.status === "no_show").length,
-    cancelled: rows.length - kept.length,
+    cancelled: allVisits.size - visits.size,
     newClients,
     returningClients: phones.size - newClients,
     completedValue,

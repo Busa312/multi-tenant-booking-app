@@ -43,8 +43,12 @@ export function BookingsWeekGrid({
   }
 
   return (
-    <div className="overflow-x-auto pb-1">
-      <div className="grid min-w-[900px] grid-cols-[repeat(7,minmax(148px,1fr))] gap-2">
+    // Fits the space it has, never scrolling sideways: seven columns when
+    // there's room for ~120px each, otherwise the week wraps (4 + 3, then two
+    // by two, then one day under another). A container query — the sidebar,
+    // not the window, decides the room.
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-2 @min-[420px]:grid-cols-2 @min-[620px]:grid-cols-4 @min-[880px]:grid-cols-7">
         {days.map((day) => {
           const dayAppointments = byDay.get(day) ?? [];
           return (
@@ -60,7 +64,7 @@ export function BookingsWeekGrid({
                 className="group flex w-full cursor-pointer items-baseline gap-1.5 border-b border-base-300 px-0.5 pb-1.5 text-left"
                 onClick={() => onSelectDay(day)}
               >
-                <span className="text-xs text-base-content/60">{formatWeekdayLabel(day, lang)}</span>
+                <span className="text-xs text-base-content/70">{formatWeekdayLabel(day, lang)}</span>
                 <span className="font-display text-2xl leading-none font-bold group-hover:underline">{dayOfMonth(day)}</span>
                 {dayAppointments.length > 0 && <span className="badge ml-auto badge-xs border-none bg-primary/12 font-semibold text-primary tabular-nums">{dayAppointments.length}</span>}
               </button>

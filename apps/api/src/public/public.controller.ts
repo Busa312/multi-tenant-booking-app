@@ -2,6 +2,9 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Ser
 import { ApiBody, ApiForbiddenResponse, ApiOkResponse, ApiParam, ApiQuery, ApiTags, ApiTooManyRequestsResponse } from "@nestjs/swagger";
 import type {
   AvailabilityQuery,
+  OpenStartsQuery,
+  StartFit,
+  StartFitQuery,
   CreateAppointmentRequest,
   CreateAppointmentResponse,
   HoldSlotRequest,
@@ -58,15 +61,18 @@ import {
   VerifyPhoneResponseDto,
   VisitDto,
   VisitSlotDto,
+  StartFitDto,
 } from "../common/dto.js";
 import { AvailabilityService } from "../booking/availability.service.js";
 import { hashToken } from "../booking/magic-link.js";
 import { ANY_PROFESSIONAL, HoldLimitError, VisitService } from "../booking/visit.service.js";
 import { HOLD_MAX_PER_VISITOR, HOLD_VISITOR_WINDOW_SECONDS, parseHoldId } from "../booking/slot-hold.js";
+import { parseVisitPlace } from "../booking/service-place.js";
 
 // R330: per client address. Generous for a person, tight for a script.
 const LIMIT_READ = { max: 120, windowSeconds: 60 };
 import { NotificationService } from "../notifications/notification.service.js";
+import { BookingAlertsService } from "../notifications/booking-alerts.service.js";
 import { VerificationService } from "./verification.service.js";
 import { BlockedPhoneService } from "../booking/blocked-phone.service.js";
 import { phoneKey } from "../common/phone-key.js";
@@ -91,6 +97,7 @@ export class PublicController {
     private readonly verification: VerificationService,
     private readonly blockedPhones: BlockedPhoneService,
     private readonly billing: BillingService,
+    private readonly alerts: BookingAlertsService,
   ) {}
 
   @Get("tenant")
@@ -220,6 +227,56 @@ export class PublicController {
       locationId: query.locationId ?? null,
       date: query.date,
       holdId: parseHoldId(query.holdId),
+      // R630
+      place: parseVisitPlace(query.place),
+    });
+  }
+
+  /**
+   * R640: booking by time first — the start times on a day at which at least
+   * one service can be booked. What fits a chosen start: `availability/at`.
+   */
+  @Get("availability/starts")
+  @ApiQuery({ name: "date", description: "YYYY-MM-DD, in tenant timezone" })
+  @ApiQuery({ name: "locationId", required: false, description: "R150: narrows to that branch's professionals" })
+  @ApiQuery({ name: "place", required: false, description: 'R630: "customer" for a home visit; omitted = at the business' })
+  @ApiQuery({ name: "holdId", required: false, description: "R250: the asker's own hold, so its time stays listed" })
+  @ApiOkResponse({ type: [String], description: "ISO instants, in order" })
+  // R330: runs the planner for every service — rate-limited like availability
+  @RateLimit({ name: "availability", ...LIMIT_READ })
+  getOpenStarts(@Query() query: OpenStartsQuery): Promise<string[]> {
+    return this.availability.computeOpenStarts({
+      date: query.date,
+      locationId: query.locationId,
+      holdId: parseHoldId(query.holdId) ?? undefined,
+      place: parseVisitPlace(query.place),
+    });
+  }
+
+  /**
+   * R640: at a start chosen first, whether the services picked so far still
+   * fit, which could be added, and who could do them all then.
+   */
+  @Get("availability/at")
+  @ApiQuery({ name: "date", description: "YYYY-MM-DD, in tenant timezone" })
+  @ApiQuery({ name: "time", description: "HH:mm, in tenant timezone" })
+  @ApiQuery({ name: "serviceIds", required: false, description: "Comma-separated, picked so far, in order (R210: at most 5)" })
+  @ApiQuery({ name: "locationId", required: false, description: "R150: narrows to that branch's professionals" })
+  @ApiQuery({ name: "place", required: false, description: 'R630: "customer" for a home visit; omitted = at the business' })
+  @ApiQuery({ name: "holdId", required: false, description: "R250: the asker's own hold" })
+  @ApiOkResponse({ type: StartFitDto })
+  @RateLimit({ name: "availability", ...LIMIT_READ })
+  getStartFit(@Query() query: StartFitQuery): Promise<StartFit> {
+    // Positions matter (the order they're performed), so split by hand: nothing dropped or reordered.
+    const raw = query.serviceIds as unknown;
+    const serviceIds = typeof raw === "string" && raw.length > 0 ? raw.split(",").map((id) => id.trim()) : [];
+    return this.availability.computeStartFit({
+      date: query.date,
+      time: query.time,
+      serviceIds,
+      locationId: query.locationId,
+      holdId: parseHoldId(query.holdId) ?? undefined,
+      place: parseVisitPlace(query.place),
     });
   }
 
@@ -242,6 +299,8 @@ export class PublicController {
         date: body.date,
         time: body.time,
         replaceHoldId: parseHoldId(body.replaceHoldId),
+        // R630
+        place: parseVisitPlace(body.place),
       });
       return { holdId, expiresAt: expiresAt.toISOString(), slot };
     } catch (error) {
@@ -325,7 +384,15 @@ export class PublicController {
       userName: body.userName,
       phoneNumber: body.phoneNumber,
       holdId: parseHoldId(body.holdId),
+      // R630: where, and the address for a visit at the customer's
+      place: parseVisitPlace(body.place),
+      customerAddress: body.customerAddress,
+      customerAddressDetails: body.customerAddressDetails,
+      customerAddressNote: body.customerAddressNote,
     });
+
+    // R620: the salon's staff hear about it; never awaited
+    this.alerts.notifyInBackground("booked", visit);
 
     const url = this.buildManageUrl(magicLinkToken);
     const linkTexted = await this.sendLink(visit, url);
@@ -366,7 +433,19 @@ export class PublicController {
   @ApiBody({ type: RescheduleAppointmentRequestDto })
   @ApiOkResponse({ type: VisitDto })
   async rescheduleAppointment(@Param("token") token: string, @Body() body: RescheduleAppointmentRequest): Promise<Visit> {
-    return serializeVisit(await this.visits.reschedule(token, body.date, body.time));
+    const visit = await this.visits.reschedule(token, body.date, body.time);
+    // R620
+    this.alerts.notifyInBackground("rescheduled", visit);
+    return serializeVisit(visit);
+  }
+
+  // R610: "I'll be there", from the reminder's link. Staff see it; nobody is notified.
+  @Post("manage/:token/confirm")
+  @RateLimit({ name: "manage-write", max: 30, windowSeconds: 60 * 60 })
+  @ApiParam({ name: "token" })
+  @ApiOkResponse({ type: VisitDto })
+  async confirmAppointment(@Param("token") token: string): Promise<Visit> {
+    return serializeVisit(await this.visits.confirm(token));
   }
 
   // R230: the customer cancels the whole visit; R90: rows stay as history
@@ -375,7 +454,10 @@ export class PublicController {
   @ApiParam({ name: "token" })
   @ApiOkResponse({ type: VisitDto })
   async cancelAppointment(@Param("token") token: string): Promise<Visit> {
-    return serializeVisit(await this.visits.cancel(token));
+    const { visit, cancelled } = await this.visits.cancel(token);
+    // R620: only when this call cancelled something, not on a repeated tap
+    if (cancelled) this.alerts.notifyInBackground("cancelled", visit);
+    return serializeVisit(visit);
   }
 
   @Post("manage/resend")

@@ -37,7 +37,7 @@ export function SetupStepFooter({
             {skipLabel ?? t("setup.skip")}
           </Button>
         )}
-        {skipped && <span className="text-sm text-base-content/60">{t("setup.skippedNote")}</span>}
+        {skipped && <span className="text-sm text-base-content/70">{t("setup.skippedNote")}</span>}
       </div>
       {primary ?? (
         <Button icon="arrow_forward" disabled={busy || (!done && !skipped)} onClick={onContinue}>

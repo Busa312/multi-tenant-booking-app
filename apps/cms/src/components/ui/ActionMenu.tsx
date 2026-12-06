@@ -146,7 +146,7 @@ export function ActionMenu({ items, ariaLabel, className }: ActionMenuProps) {
       <button
         type="button"
         ref={triggerRef}
-        className="btn btn-square btn-ghost btn-sm text-base-content/60"
+        className="btn btn-square btn-ghost btn-sm text-base-content/70"
         aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={open}

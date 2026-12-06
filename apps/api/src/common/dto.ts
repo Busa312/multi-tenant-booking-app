@@ -49,9 +49,13 @@ export class TenantDto {
   @ApiProperty({ description: "R280: minutes" }) minBookingNoticeMinutes!: number;
   @ApiProperty({ description: "R290: days" }) maxBookingAdvanceDays!: number;
   @ApiProperty({ description: "R300: hours" }) changeCutoffHours!: number;
+  @ApiProperty({ description: "R610: hours before a visit its reminder goes out; 0 = off" }) reminderHoursBefore!: number;
   @ApiProperty({ description: "R440: false = the booking site never offers or names a professional" })
   customersChooseProfessional!: boolean;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({ description: "R630: minutes kept free before and after each home visit" }) travelBufferMinutes!: number;
+  @ApiProperty({ description: "R630: charged once per home visit whose services it applies to; \"0\" = none" })
+  homeVisitFee!: string;
 }
 
 export class LocationDto {
@@ -186,6 +190,9 @@ export class ServiceDto {
   @ApiProperty({ description: "R510: order within its category" }) position!: number;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({ enum: ["business", "customer", "either"], description: "R630: where it takes place" })
+  place!: "business" | "customer" | "either";
+  @ApiProperty({ description: "R630: the salon's home-visit fee applies to it" }) homeVisitFeeApplies!: boolean;
 }
 
 export class ServiceCategoryDto {
@@ -228,6 +235,10 @@ export class CreateServiceRequestDto {
   @ApiPropertyOptional({ description: "R520: price is a starting price" }) priceFrom?: boolean;
   @ApiPropertyOptional({ nullable: true, type: String, description: "R510: null = uncategorized" }) categoryId?: string | null;
   @ApiProperty({ type: [String] }) professionalIds!: string[];
+  @ApiPropertyOptional({ enum: ["business", "customer", "either"], description: "R630: omitted = at the business" })
+  place?: "business" | "customer" | "either";
+  @ApiPropertyOptional({ description: "R630: whether the salon's home-visit fee applies; omitted = yes" })
+  homeVisitFeeApplies?: boolean;
 }
 
 export class UpdateServiceRequestDto extends PartialType(CreateServiceRequestDto) {
@@ -306,6 +317,12 @@ export class AppointmentDto {
   status!: "booked" | "cancelled" | "completed" | "no_show";
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
+  @ApiProperty({ enum: ["business", "customer"], description: "R630: where it takes place" }) place!: "business" | "customer";
+  @ApiProperty({ nullable: true, type: String, description: "R630: only at the customer's" }) customerAddress!: string | null;
+  @ApiProperty({ nullable: true, type: String }) customerAddressDetails!: string | null;
+  @ApiProperty({ nullable: true, type: String }) customerAddressNote!: string | null;
+  @ApiProperty({ description: "R630: minutes kept free before and after it" }) travelMinutes!: number;
+  @ApiProperty({ description: "R630: on a home visit's first segment; not part of price" }) homeVisitFee!: string;
 }
 
 export class OnboardingStepDto {
@@ -384,6 +401,8 @@ export class AppointmentSummaryDto extends AppointmentDto {
     description: "R200: the customer visit this is one segment of; null = staff-created",
   })
   visitId!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: "R610: when the customer confirmed; null = not (yet)" })
+  confirmedAt!: string | null;
 }
 
 export class VisitSegmentDto {
@@ -414,12 +433,22 @@ export class VisitDto {
   @ApiProperty({ nullable: true, ...LOCALIZED_MAP, description: "R160" }) locationNameI18n!: Record<string, string> | null;
   @ApiProperty({ type: [VisitSegmentDto], description: "R200: one per professional appointment, in time order" })
   segments!: VisitSegmentDto[];
+  @ApiProperty({ nullable: true, type: String, description: "R610: when every live segment was confirmed; null = not (yet)" })
+  confirmedAt!: string | null;
+  @ApiProperty({ enum: ["business", "customer"], description: "R630: where it takes place" }) place!: "business" | "customer";
+  @ApiProperty({ nullable: true, type: String, description: "R630: only at the customer's" }) customerAddress!: string | null;
+  @ApiProperty({ nullable: true, type: String }) customerAddressDetails!: string | null;
+  @ApiProperty({ nullable: true, type: String }) customerAddressNote!: string | null;
+  @ApiProperty({ description: "R630: the home-visit fee, already included in price" }) homeVisitFee!: string;
 }
 
 export class CreateCmsAppointmentRequestDto {
   @ApiProperty({ type: [String], description: "One or more, in order; a service may appear only once" })
   serviceIds!: string[];
-  @ApiPropertyOptional({ description: "Required for owner; forced to their own for professional logins (R20)" })
+  @ApiPropertyOptional({
+    description:
+      'Required for owner — a professional id, or "any" for whoever is free then, chosen fairly (R450; 422 nobody_free when nobody is); forced to their own for professional logins (R20)',
+  })
   professionalId?: string;
   @ApiPropertyOptional({ description: "R150: required when the tenant has locations" }) locationId?: string;
   @ApiProperty({ example: "2026-08-03", description: "YYYY-MM-DD, tenant timezone" }) date!: string;
@@ -428,6 +457,10 @@ export class CreateCmsAppointmentRequestDto {
   @ApiProperty() phoneNumber!: string;
   @ApiPropertyOptional() notes?: string;
   @ApiPropertyOptional({ description: "R60: book despite the conflicts the 409 named" }) override?: boolean;
+  @ApiPropertyOptional({ enum: ["business", "customer"], description: "R630: omitted = at the business" }) place?: "business" | "customer";
+  @ApiPropertyOptional({ description: "R630: required at the customer's address" }) customerAddress?: string;
+  @ApiPropertyOptional() customerAddressDetails?: string;
+  @ApiPropertyOptional() customerAddressNote?: string;
 }
 
 export class UpdateCmsAppointmentRequestDto {
@@ -441,6 +474,10 @@ export class UpdateCmsAppointmentRequestDto {
   })
   serviceIds?: string[];
   @ApiPropertyOptional() override?: boolean;
+  @ApiPropertyOptional({ enum: ["business", "customer"], description: "R630: omitted = at the business" }) place?: "business" | "customer";
+  @ApiPropertyOptional({ description: "R630: required at the customer's address" }) customerAddress?: string;
+  @ApiPropertyOptional() customerAddressDetails?: string;
+  @ApiPropertyOptional() customerAddressNote?: string;
 }
 
 export class UpdateAppointmentStatusRequestDto {
@@ -514,6 +551,10 @@ export class CreateAppointmentRequestDto {
   @ApiProperty({ description: "From POST /public/verification/verify" }) verificationToken!: string;
   @ApiPropertyOptional({ description: "R250: the hold from POST /public/holds — optional, used up by the booking" })
   holdId?: string;
+  @ApiPropertyOptional({ enum: ["business", "customer"], description: "R630: omitted = at the business" }) place?: "business" | "customer";
+  @ApiPropertyOptional({ description: "R630: required at the customer's address" }) customerAddress?: string;
+  @ApiPropertyOptional() customerAddressDetails?: string;
+  @ApiPropertyOptional() customerAddressNote?: string;
 }
 
 export class CreateAppointmentResponseDto {
@@ -553,6 +594,16 @@ export class VisitSlotDto {
   segments!: VisitSlotSegmentDto[];
 }
 
+/** R640: what can still be booked at a start chosen first. */
+export class StartFitDto {
+  @ApiProperty({ description: "The services picked so far still fit at that start (true when none are picked)" })
+  fits!: boolean;
+  @ApiProperty({ type: [String], description: "Services that could be added after them and still start then" })
+  serviceIds!: string[];
+  @ApiProperty({ type: [String], description: "Professionals free to do all the picked services alone, starting then" })
+  professionalIds!: string[];
+}
+
 export class HoldSlotRequestDto {
   @ApiProperty({ type: [String], description: "R210: one to five, in the order they'll be performed" })
   serviceIds!: string[];
@@ -563,6 +614,7 @@ export class HoldSlotRequestDto {
   @ApiProperty({ example: "14:00", description: "HH:mm, tenant timezone" }) time!: string;
   @ApiPropertyOptional({ description: "R250: the customer's previous hold, released by this one" })
   replaceHoldId?: string;
+  @ApiPropertyOptional({ enum: ["business", "customer"], description: "R630" }) place?: "business" | "customer";
 }
 
 export class HoldSlotResponseDto {
@@ -578,8 +630,12 @@ export class UpdateTenantBookingRulesRequestDto {
   @ApiPropertyOptional({ description: "R280: minutes; one of BOOKING_NOTICE_OPTIONS" }) minBookingNoticeMinutes?: number;
   @ApiPropertyOptional({ description: "R290: days; one of BOOKING_ADVANCE_OPTIONS" }) maxBookingAdvanceDays?: number;
   @ApiPropertyOptional({ description: "R300: hours; one of CHANGE_CUTOFF_OPTIONS" }) changeCutoffHours?: number;
+  @ApiPropertyOptional({ description: "R610: hours; one of REMINDER_HOURS_OPTIONS (0 = off)" }) reminderHoursBefore?: number;
   @ApiPropertyOptional({ description: "R440: whether customers pick who serves them online" })
   customersChooseProfessional?: boolean;
+  @ApiPropertyOptional({ description: "R630: one of TRAVEL_BUFFER_OPTIONS" }) travelBufferMinutes?: number;
+  @ApiPropertyOptional({ nullable: true, type: String, description: "R630: an amount; 0, empty or null = no fee" })
+  homeVisitFee?: string | null;
 }
 
 export class LoginRequestDto {
@@ -655,7 +711,7 @@ export class DashboardDayDto {
 export class DashboardPeriodDto {
   @ApiProperty({ description: "Visits not cancelled; a split visit counts once" }) bookings!: number;
   @ApiProperty({ description: "Of bookings, the ones the customer made online" }) onlineBookings!: number;
-  @ApiProperty({ description: "Appointments of every status" }) appointments!: number;
+  @ApiProperty({ description: "Every booking made, cancelled ones too: bookings + cancelled" }) bookingsMade!: number;
   @ApiProperty() completed!: number;
   @ApiProperty() noShows!: number;
   @ApiProperty() cancelled!: number;
@@ -775,4 +831,30 @@ export class CheckoutResponseDto {
 export class UpdateSubscriptionRequestDto {
   @ApiPropertyOptional({ example: PLAN_ID_EXAMPLE, description: "Switch at the next renewal" }) planId?: string;
   @ApiPropertyOptional() cancelAtPeriodEnd?: boolean;
+}
+
+// R620: push notifications to CMS users
+export class PushConfigResponseDto {
+  @ApiProperty({ type: String, nullable: true, description: "VAPID public key; null = push isn't configured" })
+  publicKey!: string | null;
+}
+
+export class PushSubscriptionKeysDto {
+  @ApiProperty() p256dh!: string;
+  @ApiProperty() auth!: string;
+}
+
+export class SavePushSubscriptionRequestDto {
+  @ApiProperty({ description: "The push service URL for this device" }) endpoint!: string;
+  @ApiProperty({ type: PushSubscriptionKeysDto }) keys!: PushSubscriptionKeysDto;
+  @ApiProperty({ enum: ["en", "ka", "ru"], description: "The language notifications are written in" })
+  locale!: "en" | "ka" | "ru";
+}
+
+export class DeletePushSubscriptionRequestDto {
+  @ApiProperty() endpoint!: string;
+}
+
+export class PushEndpointTakenResponseDto {
+  @ApiProperty({ enum: ["push_endpoint_taken"] }) code!: "push_endpoint_taken";
 }

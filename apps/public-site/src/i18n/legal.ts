@@ -32,6 +32,7 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
           heading: "What we collect",
           paragraphs: [
             "Your name and phone number. Your phone number is confirmed with a one-time code, so that only you can book and manage bookings in your name.",
+            "For a visit at your address (where the business offers one), that address and any note you add for the professional — used only to get there.",
             "The details of your booking: the services, the specialist, the branch, the date and time, and the price.",
             "What's needed to run the site safely: your IP address, used to stop abuse such as automated booking attempts, and small amounts of data kept in your browser — your language choice, and your progress through a booking so it isn't lost if you switch language.",
             "We don't ask for your email address, and we don't use advertising or tracking cookies.",
@@ -40,7 +41,7 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
         {
           heading: "Why we use it",
           paragraphs: [
-            "To make, change and cancel your booking, to send you your booking link by SMS, and to let {salon} prepare for your visit. This is necessary to provide the booking you asked for.",
+            "To make, change and cancel your booking, to send you your booking link and a reminder before your visit by SMS, and to let {salon} prepare for your visit. This is necessary to provide the booking you asked for.",
             "To show {salon}'s staff whether your recent visits there were attended or missed, so they can confirm a booking with you by phone. This record is worked out from your past bookings at {salon} only and is never shared with any other business.",
             "To keep the service secure and working — for example limiting repeated requests and investigating errors. This is in our legitimate interest and yours.",
           ],
@@ -129,6 +130,7 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
           heading: "რას ვაგროვებთ",
           paragraphs: [
             "თქვენს სახელსა და ტელეფონის ნომერს. ნომერი დასტურდება ერთჯერადი კოდით, რათა თქვენი სახელით დაჯავშნა და ჯავშნის მართვა მხოლოდ თქვენ შეგეძლოთ.",
+            "თქვენს მისამართზე ვიზიტისას (თუ ბიზნესი ასეთს სთავაზობს) — ამ მისამართს და სპეციალისტისთვის დატოვებულ შენიშვნას, მხოლოდ თქვენამდე მისასვლელად.",
             "ჯავშნის დეტალებს: სერვისებს, სპეციალისტს, ფილიალს, თარიღს, დროსა და ფასს.",
             "საიტის უსაფრთხოდ მუშაობისთვის საჭირო მონაცემებს: თქვენს IP მისამართს — ბოროტად გამოყენების, მაგალითად ავტომატური ჯავშნის მცდელობების, შესაჩერებლად — და მცირე მონაცემებს თქვენს ბრაუზერში: არჩეულ ენას და ჯავშნის პროცესს, რომ ენის შეცვლისას არ დაიკარგოს.",
             "ელფოსტის მისამართს არ ვითხოვთ და სარეკლამო ან თვალთვალის ქუქი-ფაილებს არ ვიყენებთ.",
@@ -137,7 +139,7 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
         {
           heading: "რისთვის ვიყენებთ",
           paragraphs: [
-            "ჯავშნის გასაკეთებლად, შესაცვლელად და გასაუქმებლად, ჯავშნის ბმულის SMS-ით გამოსაგზავნად და იმისთვის, რომ {salon} თქვენი ვიზიტისთვის მოემზადოს. ეს აუცილებელია თქვენ მიერ მოთხოვნილი ჯავშნის შესასრულებლად.",
+            "ჯავშნის გასაკეთებლად, შესაცვლელად და გასაუქმებლად, ჯავშნის ბმულისა და ვიზიტის წინ შეხსენების SMS-ით გამოსაგზავნად და იმისთვის, რომ {salon} თქვენი ვიზიტისთვის მოემზადოს. ეს აუცილებელია თქვენ მიერ მოთხოვნილი ჯავშნის შესასრულებლად.",
             "იმისთვის, რომ {salon}-ის თანამშრომლებმა დაინახონ, მობრძანდით თუ არა ბოლო ვიზიტებზე, და შეძლონ ჯავშნის ტელეფონით დადასტურება. ეს ჩანაწერი დგება მხოლოდ {salon}-ში თქვენი წინა ჯავშნებიდან და არასოდეს გადაეცემა სხვა ბიზნესს.",
             "სერვისის უსაფრთხოებისა და გამართული მუშაობისთვის — მაგალითად, განმეორებითი მოთხოვნების შეზღუდვისა და შეცდომების გამოძიებისთვის. ეს ჩვენს და თქვენს კანონიერ ინტერესშია.",
           ],
@@ -228,6 +230,7 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
           heading: "Что мы собираем",
           paragraphs: [
             "Ваше имя и номер телефона. Номер подтверждается одноразовым кодом, чтобы записываться и управлять записями от вашего имени могли только вы.",
+            "Для визита по вашему адресу (если бизнес его предлагает) — этот адрес и заметку для специалиста, только чтобы до вас добраться.",
             "Данные записи: услуги, специалиста, филиал, дату и время, цену.",
             "То, что нужно для безопасной работы сайта: ваш IP-адрес — чтобы пресекать злоупотребления, например автоматические попытки записи, — и немного данных в вашем браузере: выбранный язык и ход записи, чтобы он не терялся при смене языка.",
             "Мы не спрашиваем адрес электронной почты и не используем рекламные и отслеживающие cookie.",
@@ -236,7 +239,7 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
         {
           heading: "Зачем мы их используем",
           paragraphs: [
-            "Чтобы оформить, изменить и отменить запись, отправить вам ссылку на запись по SMS и чтобы {salon} мог подготовиться к вашему визиту. Это необходимо для выполнения записи, о которой вы попросили.",
+            "Чтобы оформить, изменить и отменить запись, отправить вам по SMS ссылку на запись и напоминание перед визитом и чтобы {salon} мог подготовиться к вашему визиту. Это необходимо для выполнения записи, о которой вы попросили.",
             "Чтобы сотрудники видели, приходили ли вы на свои последние визиты сюда, и могли подтвердить запись по телефону. Эти сведения вычисляются только по вашим прошлым записям здесь и никогда не передаются другим бизнесам.",
             "Чтобы сервис оставался безопасным и работал — например, ограничивать повторяющиеся запросы и разбирать ошибки. Это отвечает нашим и вашим законным интересам.",
           ],

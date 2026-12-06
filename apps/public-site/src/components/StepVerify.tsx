@@ -19,6 +19,8 @@ interface StepVerifyProps {
   /** Why that booking failed, if it did. The token is spent by then, so a new code is needed. */
   bookingError: FailureReason | null;
   onBack: () => void;
+  /** Back to the details step to correct the number. */
+  onChangeNumber: () => void;
   t: Translate;
 }
 
@@ -45,6 +47,7 @@ export function StepVerify({
   isBooking,
   bookingError,
   onBack,
+  onChangeNumber,
   t,
 }: StepVerifyProps) {
   const [code, setCode] = useState("");
@@ -90,8 +93,16 @@ export function StepVerify({
         setBlockedUntil(at + result.retryAfterSeconds * 1000);
         return;
       }
-      // R380: not a failure to retry — the salon wants a call instead
-      setError(t(result.reason === "blocked" ? "booking.blocked" : "booking.verify.sendFailed"));
+      // R380: not a failure to retry — the salon wants a call instead; a number no text reaches needs changing
+      setError(
+        t(
+          result.reason === "blocked"
+            ? "booking.blocked"
+            : result.reason === "invalid"
+              ? "booking.verify.invalidNumber"
+              : "booking.verify.sendFailed",
+        ),
+      );
       return;
     }
     setBlockedUntil(null);
@@ -145,7 +156,17 @@ export function StepVerify({
   return (
     <section className={STEP}>
       <h2 className={STEP_HEADING}>{t("booking.verify.heading")}</h2>
-      <p className={STEP_HINT}>{t("booking.verify.hint", { phoneNumber })}</p>
+      {/* "We've sent…" only once a code has gone — never above a send that failed */}
+      <p className={STEP_HINT}>
+        {sent
+          ? t("booking.verify.hint", { phoneNumber })
+          : isSending
+            ? t("booking.verify.sendingTo", { phoneNumber })
+            : t("booking.verify.notSent", { phoneNumber })}{" "}
+        <button type="button" className="link link-primary" onClick={onChangeNumber}>
+          {t("booking.verify.changeNumber")}
+        </button>
+      </p>
 
       {sent?.devCode && (
         <p className="alert alert-soft alert-info">

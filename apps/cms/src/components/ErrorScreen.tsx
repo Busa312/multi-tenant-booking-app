@@ -34,7 +34,7 @@ export function ErrorScreen({ kind, onReload }: ErrorScreenProps) {
       <Card className="w-full max-w-md p-8" role="alert">
         <Icon name={stale ? "update" : "error"} size={32} className={stale ? "text-info" : "text-error"} />
         <h1 className="mt-3 font-display text-3xl leading-tight font-bold">{t(stale ? "error.staleTitle" : "error.crashTitle")}</h1>
-        <p className="mt-2 mb-6 text-base-content/65">{t(stale ? "error.staleBody" : "error.crashBody")}</p>
+        <p className="mt-2 mb-6 text-base-content/70">{t(stale ? "error.staleBody" : "error.crashBody")}</p>
         <Button variant={stale ? "primary" : "secondary"} icon="refresh" onClick={onReload}>
           {t("error.reload")}
         </Button>

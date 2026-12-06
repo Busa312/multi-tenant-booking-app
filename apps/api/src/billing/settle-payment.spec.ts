@@ -55,6 +55,16 @@ describe("settle", () => {
     expect(settle(signup, sub, { order_status: "declined" }, context)?.subscription).toEqual({});
   });
 
+  // R470: a card the owner removed while its renewal was in flight stays removed
+  it("never saves a card from a renewal's answer", () => {
+    const renewal: PaymentRecord = { kind: "renewal", status: "pending", planId: "early", amount: "60.00", periodStart: new Date("2026-11-17T00:00:00Z") };
+    const result = settle(renewal, { ...sub, paidThrough: new Date("2026-11-17T00:00:00Z") }, { ...approved, amount: "6000" }, context);
+
+    expect(result?.payment.status).toBe("approved");
+    expect(result?.subscription).not.toHaveProperty("rectoken");
+    expect(result?.subscription).not.toHaveProperty("cardMasked");
+  });
+
   it("makes a pending plan switch the plan once its renewal is paid", () => {
     const renewal: PaymentRecord = { kind: "renewal", status: "pending", planId: "pro", amount: "150.00", periodStart: new Date("2026-11-17T00:00:00Z") };
     const result = settle(renewal, { ...sub, nextPlanId: "pro", paidThrough: new Date("2026-11-17T00:00:00Z") }, approved, context);

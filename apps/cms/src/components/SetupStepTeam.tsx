@@ -42,7 +42,7 @@ export function SetupStepTeam({ professionals, services, locations, locales, onC
             <li key={professional.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
               <span className="min-w-0">
                 <span className="block font-semibold">{nameOf(professional.name, professional.nameI18n)}</span>
-                <span className="block text-sm text-base-content/60">{servicesOf(professional) || t("setup.teamNoServices")}</span>
+                <span className="block text-sm text-base-content/70">{servicesOf(professional) || t("setup.teamNoServices")}</span>
               </span>
               {professional.cmsLoginStatus === "none" && (
                 <Button size="sm" variant="ghost" icon="mail" onClick={() => setInviting(professional)}>

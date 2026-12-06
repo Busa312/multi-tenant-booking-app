@@ -57,7 +57,11 @@ export default async function EmbedFullPage({
         preselectedLocationId={data.preselectedLocationId}
         timezone={context.tenant.timezone}
         maxAdvanceDays={context.tenant.maxBookingAdvanceDays}
+        openingHours={data.openingHours}
         customersChooseProfessional={context.tenant.customersChooseProfessional}
+        // R630
+        salonName={context.tenant.name}
+        homeVisitFee={context.tenant.homeVisitFee}
         locale={context.locale}
         defaultLocale={context.defaultLocale}
         messages={getMessages(context.locale)}

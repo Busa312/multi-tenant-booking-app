@@ -19,6 +19,8 @@ interface SelectProps {
   size?: "md" | "sm";
   placeholder?: string;
   disabled?: boolean;
+  /** Outlined in red: required and still empty, or otherwise wrong. */
+  invalid?: boolean;
   className?: string;
 }
 
@@ -50,6 +52,7 @@ export function Select({
   size = "md",
   placeholder,
   disabled,
+  invalid = false,
   className,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
@@ -188,10 +191,12 @@ export function Select({
         aria-expanded={open}
         aria-controls={listboxId}
         aria-activedescendant={open && options.length > 0 ? optionId(activeIndex) : undefined}
+        aria-invalid={invalid || undefined}
         disabled={disabled}
         className={cx(
           "input w-full cursor-pointer justify-between gap-2 text-left disabled:cursor-not-allowed",
           size === "sm" && "input-sm w-auto min-w-28",
+          invalid && "input-error",
         )}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={handleKeyDown}
@@ -200,7 +205,7 @@ export function Select({
         <Icon
           name="expand_more"
           size={20}
-          className={cx("text-base-content/50 transition-transform motion-reduce:transition-none", open && "rotate-180")}
+          className={cx("text-base-content/70 transition-transform motion-reduce:transition-none", open && "rotate-180")}
         />
       </button>
 

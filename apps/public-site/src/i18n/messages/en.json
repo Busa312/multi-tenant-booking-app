@@ -26,28 +26,30 @@
     "bookAt": "Book at {name}",
     "hoursTitle": "Opening hours",
     "closed": "Closed",
-    "otherServices": "Other services"
+    "otherServices": "Other services",
+    "placeCustomer": "At your address",
+    "placeEither": "At ours or yours"
   },
   "booking": {
     "title": "Book an appointment",
     "stepOf": "Step {current} of {total}",
     "steps": {
       "services": "Services",
-      "location": "Location",
       "professional": "Who with",
       "time": "Date & time",
       "details": "Your details",
-      "verify": "Confirm"
+      "verify": "Confirm",
+      "place": "Where",
+      "start": "Start"
     },
     "services": {
       "heading": "What would you like booked?",
       "hint": "Pick one or more. They'll run back to back in one appointment.",
       "empty": "Nothing is bookable online right now.",
-      "totalDuration": "about {count} min total",
-      "totalPrice": "{price} total",
       "max": "You can book up to {max} services at once.",
       "unavailable": "Not bookable online",
-      "selectedInCategory": "{count} selected"
+      "selectedInCategory": "{count} selected",
+      "totalLine": "Total: about {minutes} min · {price}"
     },
     "location": {
       "heading": "Which location?",
@@ -76,7 +78,11 @@
       "dayLabel": "Day",
       "morning": "Morning",
       "afternoon": "Afternoon",
-      "evening": "Evening"
+      "evening": "Evening",
+      "calendar": "Show the calendar",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "closed": "Closed"
     },
     "details": {
       "heading": "Your details",
@@ -88,7 +94,15 @@
       "phoneHint": "We'll text a code to confirm it, and send your booking link to it.",
       "consentBefore": "By booking you agree to the ",
       "consentAnd": " and the ",
-      "consentAfter": "."
+      "consentAfter": ".",
+      "address": "Your address",
+      "addressPlaceholder": "Street and number",
+      "addressDetails": "Flat, entrance, floor (optional)",
+      "addressNote": "Note for us (optional)",
+      "addressNotePlaceholder": "Gate code, parking, how to find you…",
+      "nameRequired": "Enter your name.",
+      "phoneInvalid": "Enter a mobile number, e.g. 555 12 34 56 or +995 555 12 34 56.",
+      "addressRequired": "Enter your address."
     },
     "summary": {
       "heading": "Your booking",
@@ -97,7 +111,9 @@
       "professional": "With",
       "when": "When",
       "total": "Total",
-      "schedule": "Schedule"
+      "schedule": "Schedule",
+      "address": "Address",
+      "homeVisitFee": "Home-visit fee"
     },
     "confirmed": {
       "heading": "You're booked",
@@ -125,9 +141,39 @@
       "wrongCode": "That code isn't right, or it has expired. Try again or send a new one.",
       "sendFailed": "We couldn't send a code just now. Please try again.",
       "recentlySent": "We sent a code to this number less than a minute ago. Enter that one, or ask for a new one when the timer runs out.",
-      "bookingFailed": "Your number is confirmed, but we couldn't complete the booking. Please ask for a new code and try again."
+      "bookingFailed": "Your number is confirmed, but we couldn't complete the booking. Please ask for a new code and try again.",
+      "invalidNumber": "That number can't receive a text. Check it and try again.",
+      "changeNumber": "Change number",
+      "sendingTo": "Sending a code to {phoneNumber}…",
+      "notSent": "No code has been sent to {phoneNumber}."
     },
-    "blocked": "Online booking isn't available for this number. Please call the salon to book."
+    "blocked": "Online booking isn't available for this number. Please call the salon to book.",
+    "place": {
+      "heading": "Where should it happen?",
+      "hint": "Some services can be done at your place.",
+      "business": "At {salon}",
+      "businessHint": "You come to us.",
+      "customer": "At your address",
+      "customerHint": "We come to you.",
+      "customerFeeHint": "We come to you. Home-visit fee: {fee}.",
+      "customerSomeFeeHint": "We come to you. A home-visit fee of {fee} applies to some services."
+    },
+    "start": {
+      "heading": "How would you like to book?",
+      "hint": "Start with what matters most to you.",
+      "service": "Choose a service",
+      "serviceHint": "Pick what you'd like done, then a time.",
+      "professional": "Choose a specialist",
+      "professionalHint": "Pick who you'd like to see, then what and when.",
+      "time": "Choose a time",
+      "timeHint": "Pick when suits you, then see what fits.",
+      "timeFirstHint": "Pick a day and a start time. Next you'll see what can be booked then.",
+      "servicesAt": "Showing what can start at {time}.",
+      "noLongerFits": "What you've picked doesn't fit at that time any more. Remove a service, or go back and pick another time.",
+      "professionalFirstHint": "Your whole visit will be with them.",
+      "freeAt": "Showing who's free at {time}.",
+      "nobody": "Nobody here can be booked online right now."
+    }
   },
   "manage": {
     "heading": "Your appointment",
@@ -138,6 +184,9 @@
       "completed": "Completed",
       "no_show": "Missed"
     },
+    "confirm": "I'll be there",
+    "confirming": "Confirming…",
+    "confirmed": "Thanks, you've confirmed. See you then!",
     "reschedule": "Change the time",
     "rescheduleHeading": "Pick a new time",
     "rescheduleNote": "This link keeps working after you change the time.",

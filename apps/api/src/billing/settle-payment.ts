@@ -107,7 +107,10 @@ export function settle(
     return settlement;
   }
 
-  const rectoken = text(order.rectoken);
+  // A card arrives with a checkout or a card check, never with a renewal: a
+  // renewal only charges the card on file, so one the owner removed while it
+  // was in flight (R470) isn't put back by its answer.
+  const rectoken = payment.kind === "renewal" ? null : text(order.rectoken);
   if (rectoken) {
     settlement.subscription.rectoken = rectoken;
     settlement.subscription.cardMasked = text(order.masked_card);

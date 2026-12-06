@@ -1,4 +1,4 @@
-import type { Location, PublicProfessional, Service, ServiceCategory } from "@booking/shared-types";
+import type { Location, OpeningHours, PublicProfessional, Service, ServiceCategory } from "@booking/shared-types";
 import { getPublicApiClient } from "./api";
 
 export interface BookingPageData {
@@ -7,6 +7,8 @@ export interface BookingPageData {
   serviceCategories: ServiceCategory[];
   locations: Location[];
   professionals: PublicProfessional[];
+  /** Weekly hours: which days are closed, and where the day picker opens. */
+  openingHours: OpeningHours[];
   preselectedServiceIds: string[];
   preselectedLocationId: string | undefined;
 }
@@ -23,11 +25,13 @@ export async function loadBookingPageData(searchParams: {
   const api = getPublicApiClient();
   // R240: everyone, with the services they perform — decides which services
   // and branches can be booked at all before the customer picks anything.
-  const [services, serviceCategories, locations, professionals] = await Promise.all([
+  const [services, serviceCategories, locations, professionals, openingHours] = await Promise.all([
     api.listServices(),
     api.listServiceCategories(),
     api.listLocations(),
     api.listProfessionals(),
+    // Only shades the day picker: without it, no day is greyed out
+    api.listOpeningHours().catch((): OpeningHours[] => []),
   ]);
 
   const preselectedServiceIds = (searchParams.serviceIds ?? "")
@@ -39,5 +43,5 @@ export async function loadBookingPageData(searchParams: {
     ? searchParams.locationId
     : undefined;
 
-  return { services, serviceCategories, locations, professionals, preselectedServiceIds, preselectedLocationId };
+  return { services, serviceCategories, locations, professionals, openingHours, preselectedServiceIds, preselectedLocationId };
 }

@@ -7,8 +7,8 @@ import { FlittClient } from "./flitt.client.js";
 const DAY = 24 * 60 * 60_000;
 
 /**
- * R470: charges renewals that are due, every few minutes, inside the API
- * process (system_design.md §12b). Safe with several instances running:
+ * R470: charges renewals that are due, and forgets the cards of lapsed
+ * salons, every few minutes, inside the API process (system_design.md §12b). Safe with several instances running:
  * `BillingService.renewIfDue` leases a subscription before charging it. Idle
  * when Flitt isn't configured; `BILLING_SCHEDULER=off` turns it off outright.
  */
@@ -47,7 +47,10 @@ export class BillingScheduler implements OnApplicationBootstrap, OnModuleDestroy
       const tenants = await this.prisma.client.tenant.findMany({ select: { id: true } });
       for (const { id } of tenants) {
         try {
-          await this.tenantContext.runWithTenant(id, () => this.billing.renewIfDue(now));
+          await this.tenantContext.runWithTenant(id, async () => {
+            await this.billing.renewIfDue(now);
+            await this.billing.forgetUnusableCard(now);
+          });
         } catch (error) {
           this.logger.error(`renewal check for tenant ${id} failed: ${(error as Error).message}`);
         }

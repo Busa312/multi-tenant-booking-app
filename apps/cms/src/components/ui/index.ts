@@ -3,6 +3,7 @@
 export { Icon } from "./Icon.js";
 export { Button } from "./Button.js";
 export { ActionMenu, type ActionMenuItem } from "./ActionMenu.js";
+export { RowActions } from "./RowActions.js";
 export { ButtonLink } from "./ButtonLink.js";
 export { TextInput } from "./TextInput.js";
 export { Textarea } from "./Textarea.js";

@@ -35,7 +35,7 @@ export function SetupStepList({ status, current, onSelect }: SetupStepListProps)
             >
               <span
                 className={cx(
-                  "grid size-7 flex-none place-items-center rounded-full border text-[13px] font-bold tabular-nums",
+                  "grid size-7 flex-none place-items-center rounded-full border text-sm font-bold tabular-nums",
                   step.done ? "border-success bg-success text-success-content" : "border-base-content/30",
                 )}
                 aria-hidden="true"
@@ -44,7 +44,7 @@ export function SetupStepList({ status, current, onSelect }: SetupStepListProps)
               </span>
               <span className={cx("min-w-0 flex-1", !active && "max-lg:sr-only")}>
                 <span className="block truncate font-semibold">{t(`setup.step_${step.id}`)}</span>
-                <span className={cx("block text-xs max-lg:hidden", active ? "opacity-75" : "text-base-content/60")}>
+                <span className={cx("block text-sm max-lg:hidden", active ? "opacity-75" : "text-base-content/70")}>
                   {t(step.done ? "setup.stateDone" : step.skipped ? "setup.stateSkipped" : "setup.stateTodo")}
                 </span>
               </span>

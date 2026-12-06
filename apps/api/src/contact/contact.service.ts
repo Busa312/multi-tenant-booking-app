@@ -29,6 +29,19 @@ const toAdmin = (row: ContactRow): AdminContactRequest => ({
  * the platform, not a salon (no tenant_id, no RLS), so it is read outside any
  * tenant, like the plans.
  */
+/**
+ * R580: who hears about a contact request — `CONTACT_NOTIFY_EMAIL`, one
+ * address or several separated by commas (say, contact@book-it.ge and a
+ * person's own inbox). Blanks, repeats and anything that isn't an address are dropped.
+ */
+export function notifyAddresses(value: string | undefined): string[] {
+  const addresses = (value ?? "")
+    .split(/[,;\s]+/)
+    .map((address) => address.trim())
+    .filter((address) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address));
+  return [...new Set(addresses.map((address) => address.toLowerCase()))];
+}
+
 @Injectable()
 export class ContactService {
   private readonly logger = new Logger(ContactService.name);
@@ -71,8 +84,8 @@ export class ContactService {
   }
 
   private async notify(data: { name: string; business: string; phone: string; email: string | null; message: string | null; locale: string }) {
-    const to = this.config.get<string>("CONTACT_NOTIFY_EMAIL")?.trim();
-    if (!to) return;
+    const to = notifyAddresses(this.config.get<string>("CONTACT_NOTIFY_EMAIL"));
+    if (to.length === 0) return;
     const apiUrl = this.config.get<string>("API_PUBLIC_URL")?.trim();
     await this.mail.send({
       to,

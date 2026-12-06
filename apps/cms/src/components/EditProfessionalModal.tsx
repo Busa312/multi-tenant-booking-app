@@ -110,7 +110,7 @@ export function EditProfessionalModal({
 
         <GroupLabel>{t("professionals.servicesPerformed")}</GroupLabel>
         {services.length === 0 && (
-          <p className="mb-3 text-[13px] text-base-content/60">{t("professionals.noServicesCreated")}</p>
+          <p className="mb-3 text-sm text-base-content/70">{t("professionals.noServicesCreated")}</p>
         )}
         {services.length > 0 && (
           <div className="mb-1.5 rounded-field border border-base-300 px-3 py-1.5">

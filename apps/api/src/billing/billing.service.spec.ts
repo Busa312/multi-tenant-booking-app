@@ -524,14 +524,79 @@ describe("BillingService — plans edited by the admin", () => {
   });
 });
 
-describe("BillingService.adminUpdate", () => {
-  it("grants free use and extends the trial from its current end", async () => {
-    const { service, sub } = setup();
+// R470: the owner removes the saved card; a lapsed salon's card is forgotten
+describe("BillingService — removing the saved card", () => {
+  const card = { rectoken: "tok-1", cardMasked: "444455XXXXXX1111", cardBrand: "VISA" };
 
-    const summary = await service.adminUpdate({ free: true, extendTrialDays: 10 });
+  it("forgets the card and keeps the paid time, so nothing is charged again", async () => {
+    const { service, sub } = setup({ ...card, trialEndsAt: days(-40), paidThrough: days(10) });
+
+    const overview = await service.removeCard();
+
+    expect(sub).toMatchObject({ rectoken: null, cardMasked: null, cardBrand: null, paidThrough: days(10) });
+    expect(overview).toMatchObject({ status: "active", card: null });
+  });
+
+  it("forgets the card of a cancelled subscription once its paid month has ended", async () => {
+    const { service, sub } = setup({ ...card, trialEndsAt: days(-40), paidThrough: days(-0.5), cancelAtPeriodEnd: true });
+
+    expect(await service.forgetUnusableCard()).toBe(true);
+    expect(sub.rectoken).toBeNull();
+  });
+
+  it("forgets the card once an unpaid salon's grace has run out, and not before", async () => {
+    const inGrace = setup({ ...card, trialEndsAt: days(-40), paidThrough: days(-3) });
+    expect(await inGrace.service.forgetUnusableCard()).toBe(false);
+    expect(inGrace.sub.rectoken).toBe("tok-1");
+
+    const lapsed = setup({ ...card, trialEndsAt: days(-40), paidThrough: days(-8) });
+    expect(await lapsed.service.forgetUnusableCard()).toBe(true);
+    expect(lapsed.sub.rectoken).toBeNull();
+  });
+
+  it("keeps the card of a cancelled subscription until its paid month ends", async () => {
+    const { service, sub } = setup({ ...card, trialEndsAt: days(-40), paidThrough: days(5), cancelAtPeriodEnd: true });
+
+    expect(await service.forgetUnusableCard()).toBe(false);
+    expect(sub.rectoken).toBe("tok-1");
+  });
+});
+
+describe("BillingService.adminUpdate", () => {
+  it("grants free use", async () => {
+    const { service } = setup();
+
+    const summary = await service.adminUpdate({ free: true });
 
     expect(summary).toMatchObject({ status: "free", free: true });
-    expect(sub.trialEndsAt.getTime()).toBeGreaterThanOrEqual(days(15).getTime() - 1000);
+  });
+
+  // R480: free time on a trial lengthens the trial from its current end
+  it("gives a trial salon two more weeks of trial", async () => {
+    const { service, sub } = setup();
+
+    const summary = await service.adminUpdate({ freePeriod: "2_weeks" });
+
+    expect(summary.status).toBe("trial");
+    expect(sub.trialEndsAt).toEqual(days(19));
+  });
+
+  // R480: free time on a paying salon moves its next charge, it doesn't sit under it
+  it("pushes a paying salon's next renewal back by the free time", async () => {
+    const { service, sub } = setup({ trialEndsAt: days(-40), paidThrough: days(20) });
+
+    const summary = await service.adminUpdate({ freePeriod: "1_month" });
+
+    expect(summary.status).toBe("active");
+    expect((sub.paidThrough as Date).getTime()).toBeGreaterThanOrEqual(days(20 + 28).getTime());
+    expect(sub.trialEndsAt).toEqual(days(-40));
+  });
+
+  it("refuses free time for a salon that is already free", async () => {
+    const { service } = setup({ free: true });
+
+    await expect(service.adminUpdate({ freePeriod: "1_month" })).rejects.toThrow(BadRequestException);
+    await expect(setup().service.adminUpdate({ free: true, freePeriod: "1_month" })).rejects.toThrow(BadRequestException);
   });
 
   it("ends a running trial now, so the salon pays from today", async () => {
@@ -543,10 +608,26 @@ describe("BillingService.adminUpdate", () => {
     expect(summary.status).toBe("past_due");
   });
 
-  it("refuses a nonsense extension", async () => {
+  // R470: the admin cancels as the owner would — it ends with the paid month
+  it("cancels a paying salon's subscription, which keeps its paid month, and resumes it", async () => {
+    const { service, sub } = setup({ trialEndsAt: days(-40), paidThrough: days(10), rectoken: "tok-1" });
+
+    const cancelled = await service.adminUpdate({ cancelAtPeriodEnd: true });
+    expect(cancelled).toMatchObject({ status: "active", cancelAtPeriodEnd: true });
+    expect(sub.paidThrough).toEqual(days(10));
+
+    expect(await service.adminUpdate({ cancelAtPeriodEnd: false })).toMatchObject({ cancelAtPeriodEnd: false });
+  });
+
+  it("refuses to cancel a subscription that isn't paid up", async () => {
+    await expect(setup().service.adminUpdate({ cancelAtPeriodEnd: true })).rejects.toThrow(ConflictException);
+    await expect(setup({ trialEndsAt: days(-40), paidThrough: days(-2) }).service.adminUpdate({ cancelAtPeriodEnd: true })).rejects.toThrow(ConflictException);
+  });
+
+  it("refuses a period it doesn't offer", async () => {
     const { service } = setup();
 
-    await expect(service.adminUpdate({ extendTrialDays: 0 })).rejects.toThrow(BadRequestException);
-    await expect(service.adminUpdate({ extendTrialDays: 2.5 })).rejects.toThrow(BadRequestException);
+    await expect(service.adminUpdate({ freePeriod: "3_months" as never })).rejects.toThrow(BadRequestException);
+    await expect(service.adminUpdate({ freePeriod: "2_weeks", endTrial: true })).rejects.toThrow(BadRequestException);
   });
 });

@@ -137,7 +137,7 @@ export function AddTimeOffModal({
           />
         </Field>
 
-        <p className="mb-3 text-xs leading-relaxed text-base-content/60">{t("hours.timezoneHint", { timezone })}</p>
+        <p className="mb-3 text-sm leading-relaxed text-base-content/70">{t("hours.timezoneHint", { timezone })}</p>
 
         {error && <Alert>{error}</Alert>}
       </form>

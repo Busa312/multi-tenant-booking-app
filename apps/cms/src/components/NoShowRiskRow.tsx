@@ -20,12 +20,12 @@ export function NoShowRiskRow({ appointment, timezone }: NoShowRiskRowProps) {
   return (
     <li className="flex flex-col gap-1 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <span className="min-w-0 truncate text-[13.5px] font-semibold">{appointment.userName}</span>
-        <span className="text-[13px] whitespace-nowrap tabular-nums">
+        <span className="min-w-0 truncate text-sm font-semibold">{appointment.userName}</span>
+        <span className="text-sm whitespace-nowrap tabular-nums">
           {formatDateTimeLabel(appointment.startAt, timezone, lang)}
         </span>
       </div>
-      <div className="truncate text-xs text-base-content/60">
+      <div className="truncate text-sm text-base-content/70">
         {serviceLabel(appointment, nameOf)}
         {appointment.professionalName && ` · ${nameOf(appointment.professionalName, appointment.professionalNameI18n)}`}
       </div>
@@ -35,7 +35,7 @@ export function NoShowRiskRow({ appointment, timezone }: NoShowRiskRowProps) {
           <BlockedBadge blocked={appointment.phoneBlocked} />
         </span>
         {/* The point of the list: staff call to confirm. */}
-        <a className="link text-[13px] font-semibold tabular-nums" href={telHref(appointment.phoneNumber)}>
+        <a className="link text-sm font-semibold tabular-nums" href={telHref(appointment.phoneNumber)}>
           {formatPhone(appointment.phoneNumber)}
         </a>
       </div>

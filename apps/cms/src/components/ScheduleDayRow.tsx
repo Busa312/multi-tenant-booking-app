@@ -64,7 +64,7 @@ export function ScheduleDayRow({
         disabled={busy}
         onChange={(e) => onChange({ ...own, startTime: e.target.value })}
       />
-      <span className="flex-none text-base-content/50" aria-hidden="true">
+      <span className="flex-none text-base-content/70" aria-hidden="true">
         –
       </span>
       <TextInput
@@ -81,7 +81,7 @@ export function ScheduleDayRow({
   if (scope === "organisation") {
     return (
       <div className={WEEK_ROW}>
-        <div className="min-w-0 text-[13.5px] font-semibold">
+        <div className="min-w-0 text-sm font-semibold">
           <Checkbox
             checked={value !== null}
             disabled={busy}
@@ -107,9 +107,9 @@ export function ScheduleDayRow({
             </div>
           </>
         ) : (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-base-content/60">{t("hours.closed")}</div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-base-content/70">{t("hours.closed")}</div>
         )}
-        {invalid && <div className="col-span-full text-xs text-error">{t("hours.errEndBeforeStart")}</div>}
+        {invalid && <div className="col-span-full text-sm text-error">{t("hours.errEndBeforeStart")}</div>}
       </div>
     );
   }
@@ -125,7 +125,7 @@ export function ScheduleDayRow({
 
   return (
     <div className={WEEK_ROW}>
-      <div className="min-w-0 text-[13.5px] font-semibold">
+      <div className="min-w-0 text-sm font-semibold">
         <Checkbox
           checked={working}
           disabled={busy}
@@ -135,7 +135,7 @@ export function ScheduleDayRow({
         </Checkbox>
       </div>
       {value === "off" ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-base-content/60">{t("hours.dayOff")}</div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-base-content/70">{t("hours.dayOff")}</div>
       ) : own ? (
         <>
           {times}
@@ -149,7 +149,7 @@ export function ScheduleDayRow({
         </>
       ) : (
         <>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-base-content/60 [&>*]:flex-none">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-base-content/70 [&>*]:flex-none">
             <Pill tone="neutral">{t("hours.followsOrg")}</Pill>
             <span className="whitespace-nowrap tabular-nums">
               {organisation ? `${organisation.startTime}–${organisation.endTime}` : t("hours.closed")}
@@ -167,7 +167,7 @@ export function ScheduleDayRow({
           </div>
         </>
       )}
-      {invalid && <div className="col-span-full text-xs text-error">{t("hours.errEndBeforeStart")}</div>}
+      {invalid && <div className="col-span-full text-sm text-error">{t("hours.errEndBeforeStart")}</div>}
     </div>
   );
 }

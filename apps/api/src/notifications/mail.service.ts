@@ -13,7 +13,8 @@ export function maskEmail(email: string): string {
 }
 
 export interface OutgoingMail {
-  to: string;
+  /** One address, or several who all get the same email (e.g. a team inbox and a person). */
+  to: string | readonly string[];
   content: MailContent;
   /** For the logs only, e.g. "password_reset". */
   kind: string;
@@ -44,13 +45,15 @@ export class MailService {
     return this.resend !== null;
   }
 
-  async send({ to, content, kind }: OutgoingMail): Promise<boolean> {
+  async send({ to: recipients, content, kind }: OutgoingMail): Promise<boolean> {
+    const list = typeof recipients === "string" ? [recipients] : [...recipients];
+    const to = list.join(", ");
     const resend = this.resend;
     if (!resend) {
       if (this.config.get<string>("NODE_ENV") !== "production") {
         this.logger.warn(`[stub, development only] ${kind} email to ${to} — ${content.subject}\n${content.text}`);
       } else {
-        this.logger.error(`${kind} email to ${maskEmail(to)} not sent: no mail provider configured`);
+        this.logger.error(`${kind} email to ${list.map(maskEmail).join(", ")} not sent: no mail provider configured`);
       }
       return false;
     }
@@ -59,17 +62,17 @@ export class MailService {
       const response = await fetch(RESEND_URL, {
         method: "POST",
         headers: { Authorization: `Bearer ${resend.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: resend.from, to: [to], subject: content.subject, text: content.text, html: content.html }),
+        body: JSON.stringify({ from: resend.from, to: list, subject: content.subject, text: content.text, html: content.html }),
         signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
       });
       if (response.ok) return true;
       const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
       const reason = typeof body?.message === "string" ? ` — ${body.message}` : "";
-      this.logger.error(`${kind} email to ${maskEmail(to)} refused: HTTP ${response.status}${reason}`);
+      this.logger.error(`${kind} email to ${list.map(maskEmail).join(", ")} refused: HTTP ${response.status}${reason}`);
       return false;
     } catch (err) {
       const reason = err instanceof Error && err.name === "TimeoutError" ? "timeout" : err instanceof Error ? err.message : String(err);
-      this.logger.error(`${kind} email to ${maskEmail(to)} failed: ${reason}`);
+      this.logger.error(`${kind} email to ${list.map(maskEmail).join(", ")} failed: ${reason}`);
       return false;
     }
   }

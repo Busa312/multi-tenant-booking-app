@@ -2,7 +2,7 @@ import type { ServiceSummary } from "@booking/shared-types";
 import { useI18n } from "../i18n/I18nContext.js";
 import { useLocalizedName } from "../lib/useLocalizedName.js";
 import { PillList } from "./PillList.js";
-import { ActionMenu, type ActionMenuItem, Button, Pill, TableRow } from "./ui/index.js";
+import { type ActionMenuItem, Button, Pill, RowActions, TableRow } from "./ui/index.js";
 
 interface ServiceTableRowProps {
   service: ServiceSummary;
@@ -10,6 +10,7 @@ interface ServiceTableRowProps {
   columns: string;
   professionalNames: string[];
   actions: ActionMenuItem[];
+  onEdit: () => void;
   /** R510: absent at the top (or bottom) of the category. */
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -21,7 +22,7 @@ interface ServiceTableRowProps {
 const MAX_PROFESSIONAL_CHIPS = 2;
 
 /** One service on the Services page, with the arrows that set its place in its category (R510). */
-export function ServiceTableRow({ service: s, columns, professionalNames, actions, onMoveUp, onMoveDown, busy }: ServiceTableRowProps) {
+export function ServiceTableRow({ service: s, columns, professionalNames, actions, onEdit, onMoveUp, onMoveDown, busy }: ServiceTableRowProps) {
   const { t } = useI18n();
   const nameOf = useLocalizedName();
   const name = nameOf(s.name, s.nameI18n);
@@ -50,25 +51,24 @@ export function ServiceTableRow({ service: s, columns, professionalNames, action
           onClick={onMoveDown}
         />
       </div>
-      <div>
-        <div className="font-semibold">{name}</div>
-        {s.description && <div className="mt-0.5 line-clamp-2 text-xs text-base-content/60">{nameOf(s.description, s.descriptionI18n)}</div>}
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold">{name}</span>
+          {/* Active is the usual case and says nothing; only a switched-off service is marked */}
+          {!s.isActive && <Pill tone="danger">{t("services.inactive")}</Pill>}
+        </div>
+        {s.description && <div className="mt-0.5 line-clamp-2 text-sm text-base-content/70">{nameOf(s.description, s.descriptionI18n)}</div>}
       </div>
-      <div className="text-[13.5px] tabular-nums">{t("services.minutes", { count: s.durationMinutes })}</div>
       {/* R520 */}
-      <div className="text-[13.5px] font-medium tabular-nums">
-        {t(s.priceFrom ? "services.priceFromValue" : "services.priceValue", { price: s.price })}
+      <div className="tabular-nums">
+        <div className="text-sm font-medium">{t(s.priceFrom ? "services.priceFromValue" : "services.priceValue", { price: s.price })}</div>
+        <div className="text-sm text-base-content/70">{t("services.minutes", { count: s.durationMinutes })}</div>
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="flex min-w-0 flex-wrap gap-1">
         <PillList items={professionalNames} max={MAX_PROFESSIONAL_CHIPS} />
         {s.professionalIds.length === 0 && <Pill tone="warning">{t("services.noneAssigned")}</Pill>}
       </div>
-      <div>
-        <Pill tone={s.isActive ? "success" : "danger"}>{t(s.isActive ? "services.active" : "services.inactive")}</Pill>
-      </div>
-      <div className="flex justify-end">
-        <ActionMenu ariaLabel={t("common.rowActions", { name })} items={actions} />
-      </div>
+      <RowActions editLabel={t("services.edit")} onEdit={onEdit} menuLabel={t("common.rowActions", { name })} items={actions} />
     </TableRow>
   );
 }

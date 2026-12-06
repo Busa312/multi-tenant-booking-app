@@ -3,9 +3,10 @@
 import { useState } from "react";
 import type { PublicProfessional, Service } from "@booking/shared-types";
 import type { Translate } from "@/i18n/locales";
-import { BTN_BACK, BTN_NEXT, FOOTER, OPTION_CARD, OPTION_LIST, STATUS_TEXT, STEP, STEP_HEADING } from "@/lib/wizardClasses";
+import { BTN_BACK, BTN_NEXT, FOOTER, FOOTER_BUTTONS, FOOTER_STACK, OPTION_CARD, OPTION_LIST, STATUS_TEXT, STEP, STEP_HEADING } from "@/lib/wizardClasses";
 import { allRounders, qualifiedFor } from "@/lib/visit-booking";
 import { ServiceProfessionalPicker } from "./ServiceProfessionalPicker";
+import { SelectionTotal } from "./SelectionTotal";
 
 // One per line, all one height: "Any available" carries a hint line and the
 // people don't, so the minimum is the hinted card's height and a name-only card
@@ -58,22 +59,32 @@ export function StepProfessional({
 
   const sharedValue = mixed ? undefined : (selectedIds[0] ?? null);
   const pickForAll = (id: string | null) => onChange(serviceIds.map(() => id));
+  // One tap: a person for the whole visit is the step's only choice, so picking moves on
+  const pickAndContinue = (id: string | null) => {
+    pickForAll(id);
+    onNext();
+  };
 
   const footer = (
     <div className={FOOTER}>
-      {onBack && (
-        <button type="button" className={BTN_BACK} onClick={onBack}>
-          {t("common.back")}
-        </button>
-      )}
-      <button
-        type="button"
-        className={BTN_NEXT}
-        onClick={onNext}
-        disabled={professionals === null || uncovered.length > 0}
-      >
-        {t("common.next")}
-      </button>
+      <div className={FOOTER_STACK}>
+        <SelectionTotal services={services} t={t} />
+        <div className={FOOTER_BUTTONS}>
+          {onBack && (
+            <button type="button" className={BTN_BACK} onClick={onBack}>
+              {t("common.back")}
+            </button>
+          )}
+          <button
+            type="button"
+            className={BTN_NEXT}
+            onClick={onNext}
+            disabled={professionals === null || uncovered.length > 0}
+          >
+            {t("common.next")}
+          </button>
+        </div>
+      </div>
     </div>
   );
 
@@ -144,7 +155,7 @@ export function StepProfessional({
               role="radio"
               aria-checked={sharedValue === null}
               className={PROFESSIONAL_CARD}
-              onClick={() => pickForAll(null)}
+              onClick={() => pickAndContinue(null)}
             >
               <span className="font-semibold">{t("booking.professional.any")}</span>
               <span className="text-sm text-base-content/65">{t("booking.professional.anyHint")}</span>
@@ -157,7 +168,7 @@ export function StepProfessional({
                 role="radio"
                 aria-checked={sharedValue === professional.id}
                 className={PROFESSIONAL_CARD}
-                onClick={() => pickForAll(professional.id)}
+                onClick={() => pickAndContinue(professional.id)}
               >
                 <span className="font-semibold">{text(professional.name, professional.nameI18n)}</span>
               </button>

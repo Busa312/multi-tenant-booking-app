@@ -27,7 +27,14 @@ import {
 import { enabledLocalesOf, validateLocalizedText, SUPPORTED_CONTENT_LOCALES } from "../common/i18n-validation.js";
 import { RevalidationService } from "./revalidation.service.js";
 import { isValidColor } from "./color-validation.js";
-import { BOOKING_ADVANCE_OPTIONS, BOOKING_NOTICE_OPTIONS, CHANGE_CUTOFF_OPTIONS, VISIT_GAP_OPTIONS } from "../booking/booking-rules.js";
+import {
+  BOOKING_ADVANCE_OPTIONS,
+  BOOKING_NOTICE_OPTIONS,
+  CHANGE_CUTOFF_OPTIONS,
+  REMINDER_HOURS_OPTIONS,
+  TRAVEL_BUFFER_OPTIONS,
+  VISIT_GAP_OPTIONS,
+} from "../booking/booking-rules.js";
 
 const COPY_TITLE_MAX = 70;
 const COPY_DESCRIPTION_MAX = 200;
@@ -149,8 +156,8 @@ export class TenantController {
 
   /**
    * The online booking rules: R220 (the longest idle gap between two segments
-   * of a visit), R280–R300 (notice, horizon, change cutoff) and R440 (whether
-   * customers pick a professional). Only the offered values are accepted — the
+   * of a visit), R280–R300 (notice, horizon, change cutoff), R440 (whether
+   * customers pick a professional) and R610 (when the reminder text goes out). Only the offered values are accepted — the
    * database CHECKs are the backstop, this is the contract.
    */
   @Patch("booking-rules")
@@ -172,6 +179,11 @@ export class TenantController {
       minBookingNoticeMinutes: pick("minBookingNoticeMinutes", BOOKING_NOTICE_OPTIONS),
       maxBookingAdvanceDays: pick("maxBookingAdvanceDays", BOOKING_ADVANCE_OPTIONS),
       changeCutoffHours: pick("changeCutoffHours", CHANGE_CUTOFF_OPTIONS),
+      // R610
+      reminderHoursBefore: pick("reminderHoursBefore", REMINDER_HOURS_OPTIONS),
+      // R630
+      travelBufferMinutes: pick("travelBufferMinutes", TRAVEL_BUFFER_OPTIONS),
+      homeVisitFee: parseHomeVisitFee(body?.homeVisitFee),
       customersChooseProfessional: pickBoolean(body?.customersChooseProfessional, "customersChooseProfessional"),
     };
     if (Object.values(data).every((value) => value === undefined)) {
@@ -284,6 +296,20 @@ export class TenantController {
       throw new BadRequestException(invalid.map((field) => `${field} must be a valid hex or rgb color`));
     }
   }
+}
+
+/**
+ * R630: the salon's home-visit fee — undefined = unchanged, null/"" = no fee
+ * ("0"), else an amount of at most two decimals (stored as numeric(10,2)).
+ */
+export function parseHomeVisitFee(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return "0";
+  const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim().replace(",", ".") : "";
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(text)) {
+    throw new BadRequestException("homeVisitFee must be an amount with at most two decimals, like 10 or 7.50 (0 = no fee)");
+  }
+  return text;
 }
 
 function pickBoolean(value: unknown, field: string): boolean | undefined {

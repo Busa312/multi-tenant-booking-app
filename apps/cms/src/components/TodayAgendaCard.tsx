@@ -29,7 +29,7 @@ export function TodayAgendaCard({ agenda, timezone, isOwnOnly }: TodayAgendaCard
       </div>
 
       {all.length === 0 ? (
-        <p className="py-6 text-center text-base-content/60">{t(isOwnOnly ? "dashboard.agendaEmptyOwn" : "dashboard.agendaEmpty")}</p>
+        <p className="py-6 text-center text-base-content/70">{t(isOwnOnly ? "dashboard.agendaEmptyOwn" : "dashboard.agendaEmpty")}</p>
       ) : (
         <>
           {nextUp ? (
@@ -37,7 +37,7 @@ export function TodayAgendaCard({ agenda, timezone, isOwnOnly }: TodayAgendaCard
           ) : (
             // The day's bookings are all behind us — say so rather than
             // highlighting something already finished as "next up".
-            <p className="mb-4 rounded-field bg-base-200/60 px-4 py-3 text-base-content/60">{t("dashboard.agendaNothingLeft")}</p>
+            <p className="mb-4 rounded-field bg-base-200/60 px-4 py-3 text-base-content/70">{t("dashboard.agendaNothingLeft")}</p>
           )}
 
           {rest.length > 0 && (

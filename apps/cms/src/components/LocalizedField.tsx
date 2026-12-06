@@ -77,7 +77,7 @@ export function LocalizedField({
         />
       )}
       {!isDefault && !current && (
-        <p className="mt-1.5 text-xs text-base-content/55">{t("common.translationFallback", { locale: defaultLocale })}</p>
+        <p className="mt-1.5 text-sm text-base-content/70">{t("common.translationFallback", { locale: defaultLocale })}</p>
       )}
     </Field>
   );

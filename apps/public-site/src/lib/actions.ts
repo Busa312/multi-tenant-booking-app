@@ -1,7 +1,7 @@
 "use server";
 
 import { ApiError } from "@booking/api-client";
-import type { OtpCooldownResponse, PublicProfessional, Visit, VisitSlot } from "@booking/shared-types";
+import type { OtpCooldownResponse, PublicProfessional, StartFit, Visit, VisitPlace, VisitSlot } from "@booking/shared-types";
 import { getPublicApiClient } from "./api";
 
 export type ActionResult<T> = ({ ok: true } & T) | { ok: false; reason: FailureReason };
@@ -38,6 +38,8 @@ export interface AvailabilityRequest {
   date: string;
   // R250: the visitor's own hold, so the time they're holding stays listed
   holdId?: string;
+  // R630: a home visit's times keep travel free around them
+  place?: VisitPlace;
 }
 
 export async function fetchAvailability(
@@ -49,6 +51,39 @@ export async function fetchAvailability(
       professionalIds: request.professionalIds.map((id) => id ?? "any"),
     });
     return { ok: true, slots };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+export interface OpenStartsRequest {
+  date: string;
+  locationId?: string;
+  holdId?: string;
+  place?: VisitPlace;
+}
+
+// R640: booking by time first — when anything can start on the day
+export async function fetchOpenStarts(request: OpenStartsRequest): Promise<ActionResult<{ starts: string[] }>> {
+  try {
+    const starts = await getPublicApiClient().getOpenStarts(request);
+    return { ok: true, starts };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+export interface StartFitRequest extends OpenStartsRequest {
+  /** HH:mm on the salon's clock. */
+  time: string;
+  serviceIds: string[];
+}
+
+// R640: what still fits at the start chosen first
+export async function fetchStartFit(request: StartFitRequest): Promise<ActionResult<{ fit: StartFit }>> {
+  try {
+    const fit = await getPublicApiClient().getStartFit(request);
+    return { ok: true, fit };
   } catch (error) {
     return toFailure(error);
   }
@@ -115,6 +150,11 @@ export interface BookingRequest {
   verificationToken: string;
   // R250: the hold taken when the time was picked, used up by the booking
   holdId?: string;
+  // R630: where, and the address for a visit at the customer's
+  place?: VisitPlace;
+  customerAddress?: string;
+  customerAddressDetails?: string;
+  customerAddressNote?: string;
 }
 
 export interface HoldRequest {
@@ -124,6 +164,8 @@ export interface HoldRequest {
   date: string;
   time: string;
   replaceHoldId?: string;
+  // R630
+  place?: VisitPlace;
 }
 
 /**
@@ -191,6 +233,16 @@ export async function fetchRescheduleAvailability(
   try {
     const slots = await getPublicApiClient().getRescheduleAvailability(token, date);
     return { ok: true, slots };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+// R610: the customer confirms they're coming
+export async function confirmBooking(token: string): Promise<ActionResult<{ visit: Visit }>> {
+  try {
+    const visit = await getPublicApiClient().confirmAppointment(token);
+    return { ok: true, visit };
   } catch (error) {
     return toFailure(error);
   }

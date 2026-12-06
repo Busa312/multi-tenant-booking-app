@@ -36,12 +36,12 @@ export function TimeOffCard({ blocks, timezone, labelFor, busyId, onAdd, onDelet
         className={cx("flex items-start gap-3 border-b border-base-300 py-2.5 last:border-b-0 pointer-coarse:py-3.5", isPast && "opacity-60")}
       >
         <div className="min-w-0 flex-1">
-          <div className="text-[13.5px] font-semibold [overflow-wrap:anywhere]">
+          <div className="text-sm font-semibold [overflow-wrap:anywhere]">
             {formatDateTimeLabel(block.startAt, timezone, lang)} – {formatDateTimeLabel(block.endAt, timezone, lang)}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <Pill tone="neutral">{labelFor(block.professionalId)}</Pill>
-            {block.reason && <span className="text-xs text-base-content/60 [overflow-wrap:anywhere]">{block.reason}</span>}
+            {block.reason && <span className="text-sm text-base-content/70 [overflow-wrap:anywhere]">{block.reason}</span>}
           </div>
         </div>
         <Button
@@ -61,7 +61,7 @@ export function TimeOffCard({ blocks, timezone, labelFor, busyId, onAdd, onDelet
       <div className="mb-3 flex flex-wrap items-start gap-x-3 gap-y-2">
         <div className="min-w-0">
           <Eyebrow>{t("hours.timeOff")}</Eyebrow>
-          <p className="mt-1 text-[13px] text-base-content/60">{t("hours.timeOffSubtitle")}</p>
+          <p className="mt-1 text-sm text-base-content/70">{t("hours.timeOffSubtitle")}</p>
         </div>
         <Button size="sm" icon="add" className="ml-auto flex-none" onClick={onAdd}>
           {t("hours.addTimeOff")}
@@ -69,11 +69,11 @@ export function TimeOffCard({ blocks, timezone, labelFor, busyId, onAdd, onDelet
       </div>
 
       {blocks.length === 0 ? (
-        <p className="py-4 text-base-content/60">{t("hours.emptyTimeOff")}</p>
+        <p className="py-4 text-base-content/70">{t("hours.emptyTimeOff")}</p>
       ) : (
         <>
           <ul>{upcoming.map((block) => row(block, false))}</ul>
-          {upcoming.length === 0 && <p className="py-2 text-base-content/60">{t("hours.noUpcomingTimeOff")}</p>}
+          {upcoming.length === 0 && <p className="py-2 text-base-content/70">{t("hours.noUpcomingTimeOff")}</p>}
           {past.length > 0 && (
             <details className="mt-3 border-t border-base-300 pt-2.5">
               <summary className="w-fit cursor-pointer text-xs font-semibold text-primary pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center">{t("hours.pastTimeOff", { count: past.length })}</summary>

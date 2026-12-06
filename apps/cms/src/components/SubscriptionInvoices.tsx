@@ -53,11 +53,11 @@ export function SubscriptionInvoices({ payments, timezone }: SubscriptionInvoice
                     : t("subscription.itemPlan", { plan: planName(payment.plan, lang) })}
                 </div>
                 {payment.periodStart && payment.periodEnd && payment.status === "approved" && (
-                  <div className="text-xs text-base-content/60 tabular-nums">
+                  <div className="text-sm text-base-content/70 tabular-nums">
                     {date(payment.periodStart)} – {date(payment.periodEnd)}
                   </div>
                 )}
-                {payment.failureReason && <div className="text-xs text-error">{payment.failureReason}</div>}
+                {payment.failureReason && <div className="text-sm text-error">{payment.failureReason}</div>}
               </div>
               <div className="tabular-nums">{payment.amount} ₾</div>
               <div>

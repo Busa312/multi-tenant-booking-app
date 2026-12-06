@@ -80,3 +80,22 @@ describe("maskEmail", () => {
     expect(maskEmail(input)).toBe(expected);
   });
 });
+
+// R580: one email to several people
+describe("MailService with several recipients", () => {
+  it("sends one email addressed to all of them", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, json: async () => ({}) } as Response);
+    const mail = new MailService({ get: (key: string) => ({ RESEND_API_KEY: "k", MAIL_FROM: "Book-it <no-reply@book-it.ge>" })[key] } as never);
+
+    await expect(
+      mail.send({ to: ["contact@book-it.ge", "owner@example.ge"], content: { subject: "s", text: "t", html: "<p>t</p>" }, kind: "test" }),
+    ).resolves.toBe(true);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string).to).toEqual([
+      "contact@book-it.ge",
+      "owner@example.ge",
+    ]);
+    fetchMock.mockRestore();
+  });
+});

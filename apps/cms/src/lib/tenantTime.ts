@@ -126,6 +126,12 @@ export function formatWeekdayLabel(date: string, lang: string): string {
   return asLabel(new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(dateOf(date)), lang);
 }
 
+/** Full weekday name for a calendar date, e.g. "Thursday" — beside a date field, whose numbers alone can read as month/day. */
+export function formatWeekdayName(date: string, lang: string): string {
+  if (lang === "ka") return DATE_NAMES.ka.weekdays[calendarOf(date).weekday] ?? "";
+  return asLabel(new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" }).format(dateOf(date)), lang);
+}
+
 /** Day-of-month for a calendar date, for a compact column header. */
 export function dayOfMonth(date: string): number {
   return dateOf(date).getUTCDate();
@@ -164,11 +170,12 @@ export function tenantWallTimeToUtc(localDateTime: string, timeZone: string): Da
 }
 
 /**
- * Georgian reads the 24-hour clock. Browsers without Georgian locale data
- * (Chromium) fall back to English and would show "10:00 AM" in a Georgian UI,
- * so the clock is set explicitly rather than left to the locale.
+ * The 24-hour clock in every language: it's what salons in Georgia read,
+ * opening hours are entered that way, and English's locale default ("10:00 AM")
+ * would put two formats side by side. Set explicitly — Chromium has no
+ * Georgian data and would otherwise fall back to English's 12-hour clock.
  */
-const hourCycleFor = (lang: string): { hourCycle?: "h23" } => (lang === "ka" ? { hourCycle: "h23" } : {});
+const hourCycleFor = (_lang: string): { hourCycle: "h23" } => ({ hourCycle: "h23" });
 
 /** An instant as a tenant-local clock time, in the active UI language. */
 export function formatTimeLabel(iso: string, timeZone: string, lang: string): string {

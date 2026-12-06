@@ -141,7 +141,6 @@ export function ServicesPage() {
 
   function rowActions(s: ServiceSummary): ActionMenuItem[] {
     return [
-      { label: t("services.edit"), icon: "edit", onSelect: () => setEditTarget(s) },
       s.isActive
         ? { label: t("services.deactivate"), icon: "visibility_off", onSelect: () => setDeactivateTarget(s) }
         : { label: t("services.reactivate"), icon: "visibility", onSelect: () => handleReactivate(s) },
@@ -250,9 +249,10 @@ export function ServicesPage() {
                 }
                 onMoveUp={category && index > 0 ? () => void moveCategory(index, -1) : undefined}
                 onMoveDown={category && index < data.categories.length - 1 ? () => void moveCategory(index, 1) : undefined}
-                onAddService={() => addService(category?.id ?? null)}
                 professionalNames={professionalNames}
                 serviceActions={rowActions}
+                onEditService={setEditTarget}
+                onAddToCategory={category ? () => addService(category.id) : undefined}
                 onMoveService={(serviceIndex, direction) => void moveService(group, serviceIndex, direction)}
                 busy={reordering}
               />

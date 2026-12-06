@@ -3,6 +3,7 @@ import { useI18n } from "../i18n/I18nContext.js";
 import { usePagination } from "../lib/usePagination.js";
 import { ServiceTableRow } from "./ServiceTableRow.js";
 import { ActionMenu, type ActionMenuItem, Button, Pagination, Table, TableEmpty, TableHead } from "./ui/index.js";
+import { ROW_ACTIONS_COLUMN } from "../lib/tableColumns.js";
 
 interface ServiceCategorySectionProps {
   /** The category's name, or the heading of the uncategorized services. */
@@ -13,15 +14,22 @@ interface ServiceCategorySectionProps {
   /** R510: absent at the top (or bottom) of the list, and for the uncategorized group. */
   onMoveUp?: () => void;
   onMoveDown?: () => void;
-  onAddService: () => void;
   professionalNames: (service: ServiceSummary) => string[];
   serviceActions: (service: ServiceSummary) => ActionMenuItem[];
+  /** R510: adds a service straight into this category; absent for the uncategorized group. */
+  onAddToCategory?: () => void;
+  /** The visible Edit on each row. */
+  onEditService: (service: ServiceSummary) => void;
   /** Moves the service at `index` (in this category) one place. */
   onMoveService: (index: number, direction: -1 | 1) => void;
   busy: boolean;
 }
 
-const COLUMNS = "72px 1.3fr 90px 110px 1.4fr 100px 60px";
+// Five columns, so the whole row — Edit included — fits a laptop screen: the
+// price carries the duration under it, and "Inactive" sits by the name (only
+// when it applies). The name and "Performed by" keep room for a name pill;
+// narrower than that, the table scrolls sideways rather than squeezing them.
+const COLUMNS = `72px minmax(130px,1.3fr) 110px minmax(140px,1.4fr) ${ROW_ACTIONS_COLUMN}`;
 // Rows per page within one category; a pager appears only once there are more.
 const PAGE_SIZE = 15;
 
@@ -32,9 +40,10 @@ export function ServiceCategorySection({
   categoryActions,
   onMoveUp,
   onMoveDown,
-  onAddService,
   professionalNames,
   serviceActions,
+  onAddToCategory,
+  onEditService,
   onMoveService,
   busy,
 }: ServiceCategorySectionProps) {
@@ -46,7 +55,7 @@ export function ServiceCategorySection({
     <section className="mb-6" aria-label={title}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="min-w-0 font-display text-xl leading-tight font-bold">
-          {title} <span className="text-sm font-normal text-base-content/60 tabular-nums">· {services.length}</span>
+          {title} <span className="text-sm font-normal text-base-content/70 tabular-nums">· {services.length}</span>
         </h2>
         {isCategory && (
           <div className="flex">
@@ -73,25 +82,26 @@ export function ServiceCategorySection({
           </div>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="secondary" size="sm" icon="add" disabled={busy} onClick={onAddService}>
-            {t("services.addHere")}
-          </Button>
+          {/* Named for what it does — distinct from the page's own "Add service" */}
+          {onAddToCategory && (
+            <Button variant="ghost" size="sm" icon="add" disabled={busy} onClick={onAddToCategory}>
+              {t("services.addToCategory")}
+            </Button>
+          )}
           {categoryActions && <ActionMenu ariaLabel={t("common.rowActions", { name: title })} items={categoryActions} />}
         </div>
       </div>
 
       <div className="overflow-x-auto">
-        <Table className="min-w-[840px]">
+        <Table className="min-w-[720px]">
           <TableHead columns={COLUMNS}>
             {/* Its own grid cell; only the label inside is visually hidden. */}
             <div>
               <span className="sr-only">{t("services.colOrder")}</span>
             </div>
             <div>{t("services.colName")}</div>
-            <div>{t("services.colDuration")}</div>
-            <div>{t("services.colPrice")}</div>
+            <div>{t("services.colPriceDuration")}</div>
             <div>{t("services.colProfessionals")}</div>
-            <div>{t("services.colStatus")}</div>
             <div></div>
           </TableHead>
           {pager.pageItems.map((service) => {
@@ -103,6 +113,7 @@ export function ServiceCategorySection({
                 columns={COLUMNS}
                 professionalNames={professionalNames(service)}
                 actions={serviceActions(service)}
+                onEdit={() => onEditService(service)}
                 onMoveUp={index > 0 ? () => onMoveService(index, -1) : undefined}
                 onMoveDown={index < services.length - 1 ? () => onMoveService(index, 1) : undefined}
                 busy={busy}

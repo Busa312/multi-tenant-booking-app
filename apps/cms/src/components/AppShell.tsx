@@ -7,6 +7,7 @@ import { Icon } from "./ui/Icon.js";
 import { LanguageSwitcher } from "./LanguageSwitcher.js";
 import { ThemeToggle } from "./ThemeToggle.js";
 import { SubscriptionBanner } from "./SubscriptionBanner.js";
+import { PushNotificationsMenuItem } from "./PushNotificationsMenuItem.js";
 import { cachedApi } from "../lib/cache.js";
 import { cx } from "../lib/cx.js";
 import { publicSiteUrl } from "../lib/publicSiteUrl.js";
@@ -100,6 +101,8 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
               // R150: sits next to the roster
               { to: "/locations", icon: "storefront", labelKey: "nav.locations" },
               { to: "/hours", icon: "schedule", labelKey: "nav.hours" },
+              // R220, R280–R300, R440, R610, R630: what customers may do online, and their texts
+              { to: "/settings/booking", icon: "edit_calendar", labelKey: "nav.bookingSettings" },
               // R380
               { to: "/blocked-numbers", icon: "block", labelKey: "nav.blockedNumbers" },
             ],
@@ -144,7 +147,7 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-2xl leading-tight font-bold sm:text-3xl">{title}</h1>
-            {subtitle && <p className="truncate text-sm text-base-content/60">{subtitle}</p>}
+            {subtitle && <p className="truncate text-sm text-base-content/70">{subtitle}</p>}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -172,7 +175,7 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
             {navGroups.map((group) => (
               <div key={group.labelKey ?? "daily"}>
                 {group.labelKey && (
-                  <h2 className="px-3 pt-4 pb-1 text-xs font-semibold text-base-content/55">{t(group.labelKey)}</h2>
+                  <h2 className="px-3 pt-4 pb-1 text-sm font-semibold text-base-content/70">{t(group.labelKey)}</h2>
                 )}
                 <ul className="menu w-full gap-0.5 p-0">
                   {group.items.map((item) => {
@@ -210,7 +213,7 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
           <div className="flex-none border-t border-base-300 px-3 pt-3 pb-3">
             <div className="px-3 pb-1.5">
               <div className="truncate text-sm font-semibold">{tenant?.name ?? "\u00a0"}</div>
-              <div className="truncate text-xs text-base-content/55">
+              <div className="truncate text-sm text-base-content/70">
                 {t(role === "owner" ? "roles.owner" : "roles.professional")}
               </div>
             </div>
@@ -228,6 +231,8 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
                   </a>
                 </li>
               )}
+              {/* R620: this device's push switch */}
+              <PushNotificationsMenuItem />
               <li>
                 <button
                   type="button"

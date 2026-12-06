@@ -16,6 +16,7 @@ import type { RateLimitService } from "../rate-limit/rate-limit.service.js";
 import type { VerificationService } from "./verification.service.js";
 import type { BillingService } from "../billing/billing.service.js";
 import type { BlockedPhoneService } from "../booking/blocked-phone.service.js";
+import type { BookingAlertsService } from "../notifications/booking-alerts.service.js";
 import type { TenantContextService } from "../tenant/tenant-context.service.js";
 
 // The visit rules themselves (token lookup, cancel, reschedule, create) are
@@ -54,6 +55,7 @@ const segmentRow = (overrides: Record<string, unknown> = {}) => ({
   startAt: FUTURE,
   endAt: FUTURE,
   price: new Prisma.Decimal("45.00"),
+  homeVisitFee: new Prisma.Decimal(0),
   status: "booked",
   createdAt: NOW,
   updatedAt: NOW,
@@ -86,7 +88,8 @@ const setup = (overrides: Overrides = {}) => {
     create: jest.fn().mockResolvedValue({ visit: visitRow(), magicLinkToken: "issued" }),
     getByToken: jest.fn().mockResolvedValue(visitRow()),
     reschedule: jest.fn().mockResolvedValue(visitRow()),
-    cancel: jest.fn().mockResolvedValue(visitRow({ status: "cancelled" })),
+    cancel: jest.fn().mockResolvedValue({ visit: visitRow({ status: "cancelled" }), cancelled: true }),
+    confirm: jest.fn().mockResolvedValue(visitRow({ confirmedAt: NOW })),
     findResendable: jest.fn().mockResolvedValue(overrides.resendable ?? []),
     reissue: jest.fn().mockResolvedValue(overrides.reissued === undefined ? "fresh" : overrides.reissued),
     hold: jest.fn().mockResolvedValue({ holdId: HOLD, expiresAt: FUTURE, slot: { startAt: "x", endAt: "y", segments: [] } }),
@@ -118,6 +121,8 @@ const setup = (overrides: Overrides = {}) => {
   const blockedPhones = { assertNotBlocked: jest.fn().mockResolvedValue(undefined) };
   // R490: the salon is paid up unless a test says otherwise
   const billing = { bookingPausedIn: jest.fn().mockResolvedValue(false) };
+  // R620: fire-and-forget; the tests only check what was asked for
+  const alerts = { notifyInBackground: jest.fn() };
 
   const controller = new PublicController(
     prisma,
@@ -129,9 +134,10 @@ const setup = (overrides: Overrides = {}) => {
     verification as unknown as VerificationService,
     blockedPhones as unknown as BlockedPhoneService,
     billing as unknown as BillingService,
+    alerts as unknown as BookingAlertsService,
   );
 
-  return { controller, availability, visits, notifications, limits, verification, blockedPhones };
+  return { controller, availability, visits, notifications, limits, verification, blockedPhones, alerts };
 };
 
 const bookingInput = (overrides: Record<string, unknown> = {}) => ({
@@ -508,5 +514,47 @@ describe("phone verification gate", () => {
     await expect(controller.startVerification({ phoneNumber: "+995555123456" })).rejects.toThrow(
       ServiceUnavailableException,
     );
+  });
+});
+
+// R620: staff hear about what customers do online
+describe("staff push alerts", () => {
+  it("alerts on a new booking, a reschedule and a cancellation, with the visit as it now stands", async () => {
+    const { controller, alerts, visits } = setup();
+    await controller.createAppointment(bookingInput());
+    await controller.rescheduleAppointment(TOKEN, { date: "2026-08-07", time: "10:00" });
+    await controller.cancelAppointment(TOKEN);
+
+    expect(alerts.notifyInBackground.mock.calls.map(([kind]) => kind)).toEqual(["booked", "rescheduled", "cancelled"]);
+    const created = (await visits.create.mock.results[0]?.value) as { visit: unknown };
+    expect(alerts.notifyInBackground.mock.calls[0]?.[1]).toBe(created.visit);
+  });
+
+  it("says nothing when the visit was already cancelled (a repeated tap)", async () => {
+    const { controller, alerts, visits } = setup();
+    visits.cancel.mockResolvedValueOnce({ visit: visitRow({ status: "cancelled" }), cancelled: false });
+    await controller.cancelAppointment(TOKEN);
+    expect(alerts.notifyInBackground).not.toHaveBeenCalled();
+  });
+
+  it("never alerts when the booking itself fails", async () => {
+    const { controller, alerts, visits } = setup();
+    visits.create.mockRejectedValueOnce(new ConflictException("slot taken"));
+    await expect(controller.createAppointment(bookingInput())).rejects.toThrow(ConflictException);
+    expect(alerts.notifyInBackground).not.toHaveBeenCalled();
+  });
+});
+
+// R610: "I'll be there"
+describe("confirming from the reminder", () => {
+  it("confirms the visit behind the token and answers it like the manage lookup", async () => {
+    const { controller, visits, alerts } = setup();
+
+    const result = await controller.confirmAppointment(TOKEN);
+
+    expect(visits.confirm).toHaveBeenCalledWith(TOKEN);
+    expect(result).toMatchObject({ id: "v1", confirmedAt: NOW.toISOString() });
+    // Staff see it on the booking; it isn't a change worth a push
+    expect(alerts.notifyInBackground).not.toHaveBeenCalled();
   });
 });

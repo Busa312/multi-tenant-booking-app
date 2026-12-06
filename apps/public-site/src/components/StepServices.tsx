@@ -5,9 +5,10 @@ import { MAX_SERVICES_PER_BOOKING, groupServices } from "@booking/shared-types";
 import type { PublicProfessional, Service, ServiceCategory } from "@booking/shared-types";
 import { priceText } from "@/lib/price";
 import type { Translate } from "@/i18n/locales";
-import { BTN_NEXT, FOOTER, OPTION_LIST, STATUS_TEXT, STEP, STEP_HEADING, STEP_HINT } from "@/lib/wizardClasses";
+import { BTN_BACK, BTN_NEXT, FOOTER, FOOTER_BUTTONS, FOOTER_STACK, OPTION_LIST, STATUS_TEXT, STEP, STEP_HEADING, STEP_HINT } from "@/lib/wizardClasses";
 import { isBookable } from "@/lib/visit-booking";
 import { DisclosureChevron } from "./DisclosureChevron";
+import { SelectionTotal } from "./SelectionTotal";
 
 interface StepServicesProps {
   services: Service[];
@@ -18,11 +19,32 @@ interface StepServicesProps {
   selectedIds: string[];
   onChange: (serviceIds: string[]) => void;
   onNext: () => void;
+  /** R630: back to "Where?", when it came first. */
+  onBack?: () => void;
+  /** R640: replaces the usual hint — by time, it says what time the list fits. */
+  hint?: string;
+  /** R640: what's chosen no longer fits — shown above the list, and Next waits. */
+  warning?: string | null;
+  /** R640: the list is being re-checked against the chosen time; Next waits. */
+  pending?: boolean;
   t: Translate;
   text: (plain: string, i18n: unknown) => string;
 }
 
-export function StepServices({ services, categories, professionals, selectedIds, onChange, onNext, t, text }: StepServicesProps) {
+export function StepServices({
+  services,
+  categories,
+  professionals,
+  selectedIds,
+  onChange,
+  onNext,
+  onBack,
+  hint,
+  warning = null,
+  pending = false,
+  t,
+  text,
+}: StepServicesProps) {
   const atLimit = selectedIds.length >= MAX_SERVICES_PER_BOOKING;
 
   // Kept in the order picked: that's the order they'll be performed (R200).
@@ -33,8 +55,6 @@ export function StepServices({ services, categories, professionals, selectedIds,
   const selected = selectedIds
     .map((id) => services.find((service) => service.id === id))
     .filter((service): service is Service => !!service);
-  const totalMinutes = selected.reduce((sum, service) => sum + service.durationMinutes, 0);
-  const totalPrice = selected.reduce((sum, service) => sum + Number(service.price), 0);
   // R510: under the salon's headings, when it has them
   const groups = groupServices(services, categories);
   const titled = groups.some((group) => group.category !== null);
@@ -60,9 +80,20 @@ export function StepServices({ services, categories, professionals, selectedIds,
   return (
     <section className={STEP}>
       <h2 className={STEP_HEADING}>{t("booking.services.heading")}</h2>
-      <p className={STEP_HINT}>{t("booking.services.hint")}</p>
+      <p className={STEP_HINT}>{hint ?? t("booking.services.hint")}</p>
 
-      {services.length === 0 ? (
+      {warning && (
+        <p className="alert alert-soft alert-warning" role="alert">
+          {warning}
+        </p>
+      )}
+
+      {services.length === 0 && pending ? (
+        <p className={STATUS_TEXT}>
+          <span className="loading loading-spinner loading-sm" aria-hidden="true" />
+          {t("booking.time.loading")}
+        </p>
+      ) : services.length === 0 ? (
         <p className={STATUS_TEXT}>{t("booking.services.empty")}</p>
       ) : (
         <div className={titled ? "divide-y divide-base-300 border-y border-base-300" : undefined}>
@@ -148,18 +179,19 @@ export function StepServices({ services, categories, professionals, selectedIds,
       )}
 
       <div className={FOOTER}>
-        {selected.length > 0 && (
-          <p className="text-sm font-semibold tabular-nums">
-            {t("booking.services.totalDuration", { count: totalMinutes })} ·{" "}
-            {t("booking.services.totalPrice", {
-              // R520: "from" if any of them is a starting price
-              price: priceText(t, totalPrice.toFixed(2), selected.some((service) => service.priceFrom)),
-            })}
-          </p>
-        )}
-        <button type="button" className={`${BTN_NEXT} ml-auto`} onClick={onNext} disabled={selected.length === 0}>
-          {t("common.next")}
-        </button>
+        <div className={FOOTER_STACK}>
+          <SelectionTotal services={selected} t={t} />
+          <div className={FOOTER_BUTTONS}>
+            {onBack && (
+              <button type="button" className={BTN_BACK} onClick={onBack}>
+                {t("common.back")}
+              </button>
+            )}
+            <button type="button" className={BTN_NEXT} onClick={onNext} disabled={selected.length === 0 || pending || warning !== null}>
+              {t("common.next")}
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -27,6 +27,7 @@ import { RevalidationService } from "../cms/revalidation.service.js";
 import { zonedMonth } from "../common/timezone.js";
 import { addCycle, TRIAL_MS } from "./billing-config.js";
 import { FlittClient, FlittError, type FlittOrder } from "./flitt.client.js";
+import { freeTimeChange, isFreePeriod } from "./free-time.js";
 import { PlanCatalog } from "./plan-catalog.service.js";
 import { DEFAULT_PLAN, locationLimit, planFits, planIn, toMinorUnits, toWirePlan, type PlanDefinition } from "./plans.js";
 import { matchesPayment, settle } from "./settle-payment.js";
@@ -34,6 +35,8 @@ import { deriveStatus, nextPeriodStart, renewalDue, type DerivedStatus } from ".
 
 /** R470: the card check's amount, refunded by Flitt at once. */
 const CARD_CHECK_AMOUNT = "1.00";
+/** R470: what a removed or forgotten card leaves behind. */
+const NO_CARD = { rectoken: null, cardMasked: null, cardBrand: null } satisfies Prisma.SubscriptionUncheckedUpdateInput;
 /** How long a renewal in flight keeps other instances off the subscription. */
 const RENEWAL_LEASE_MS = 10 * 60_000;
 /** A renewal Flitt can't tell us about for this long never reached it. */
@@ -324,6 +327,41 @@ export class BillingService {
   }
 
   /**
+   * R470: the owner removes the saved card. Paid time is kept; nothing is
+   * charged again until a card is added or a month is paid by hand, so when the
+   * paid month ends the salon goes past due like any unpaid one.
+   */
+  async removeCard(): Promise<SubscriptionOverview> {
+    const { tenantId } = this.tenantContext.current;
+    const removed = await this.prisma.forTenant(async (tx) => {
+      const subscription = await this.subscriptionIn(tx, tenantId);
+      if (!subscription.rectoken && !subscription.cardMasked) return false;
+      await tx.subscription.update({ where: { tenantId }, data: NO_CARD });
+      return true;
+    });
+    if (removed) this.logger.log(`saved card removed by the owner of ${tenantId}`);
+    return this.overview();
+  }
+
+  /**
+   * R470: a card that can never be charged again is forgotten — once the salon
+   * has lapsed (a cancelled subscription lapses the moment its paid month
+   * ends; an unpaid one when its grace runs out), since renewals stop there and
+   * paying again saves a card afresh. The scheduler calls it for every tenant.
+   */
+  async forgetUnusableCard(now = new Date()): Promise<boolean> {
+    const { tenantId } = this.tenantContext.current;
+    const forgotten = await this.prisma.forTenant(async (tx) => {
+      const subscription = await tx.subscription.findUnique({ where: { tenantId } });
+      if (!subscription?.rectoken || this.derive(subscription, now).status !== "lapsed") return false;
+      await tx.subscription.update({ where: { tenantId }, data: NO_CARD });
+      return true;
+    });
+    if (forgotten) this.logger.log(`saved card of ${tenantId} forgotten: the subscription has lapsed`);
+    return forgotten;
+  }
+
+  /**
    * The payer is back from Flitt's page: ask Flitt how that order went and
    * apply it — so it works even where Flitt's callback can't reach (local
    * development), and the owner doesn't wait on it.
@@ -484,30 +522,38 @@ export class BillingService {
       accessUntil: derived.accessUntil.toISOString(),
       paidThrough: subscription.paidThrough?.toISOString() ?? null,
       free: subscription.free,
+      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
     };
   }
 
-  /** R430/R480: free use granted or taken back, or the trial extended, by the platform admin. */
+  /** R430/R470/R480: free use granted or taken back, free time given, the trial ended, or the subscription cancelled or resumed, by the platform admin. */
   async adminUpdate(body: AdminUpdateSubscriptionRequest): Promise<AdminTenantSummary["subscription"]> {
     const { tenantId } = this.tenantContext.current;
     const free = body?.free;
-    const days = body?.extendTrialDays;
+    const period = body?.freePeriod;
     const endTrial = body?.endTrial;
+    const cancel = body?.cancelAtPeriodEnd;
     if (free !== undefined && typeof free !== "boolean") throw new BadRequestException("free must be true or false");
+    if (cancel !== undefined && typeof cancel !== "boolean") throw new BadRequestException("cancelAtPeriodEnd must be true or false");
     if (endTrial !== undefined && typeof endTrial !== "boolean") throw new BadRequestException("endTrial must be true or false");
-    if (endTrial && days !== undefined) throw new BadRequestException("Either extend the trial or end it, not both");
-    if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 365)) {
-      throw new BadRequestException("extendTrialDays must be a whole number of days, 1–365");
-    }
+    if (period !== undefined && !isFreePeriod(period)) throw new BadRequestException("freePeriod must be 2_weeks, 1_month or 2_months");
+    if (endTrial && period !== undefined) throw new BadRequestException("Either give free time or end the trial, not both");
     await this.prisma.forTenant(async (tx) => {
       const subscription = await this.subscriptionIn(tx, tenantId);
       const data: Prisma.SubscriptionUncheckedUpdateInput = {};
       if (free !== undefined) data.free = free;
-      if (days !== undefined) {
-        const from = Math.max(Date.now(), subscription.trialEndsAt.getTime());
-        data.trialEndsAt = new Date(from + days * 24 * 60 * 60_000);
+      if (period !== undefined) {
+        if (free ?? subscription.free) throw new BadRequestException("This salon already uses the platform for free");
+        Object.assign(data, freeTimeChange(subscription, period, new Date(), this.config.graceMs));
+        this.logger.log(`admin gave ${tenantId} free time: ${period}`);
       }
       if (endTrial && subscription.trialEndsAt.getTime() > Date.now()) data.trialEndsAt = new Date();
+      if (cancel !== undefined) {
+        // R470: as the owner would — only a paid-up subscription, ending with its paid month.
+        if (this.derive(subscription).status !== "active") throw new ConflictException("Only a paid-up subscription can be cancelled or resumed.");
+        data.cancelAtPeriodEnd = cancel;
+        this.logger.log(`admin ${cancel ? "cancelled" : "resumed"} the subscription of ${tenantId}`);
+      }
       await tx.subscription.update({ where: { tenantId }, data });
     });
     await this.refreshBookingSite();

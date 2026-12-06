@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiParam, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
 import type {
@@ -59,6 +59,13 @@ export class SubscriptionController {
   @ApiOkResponse({ type: CheckoutResponseDto })
   changeCard(@Body() body: { lang?: string } | undefined, @Req() request: FastifyRequest): Promise<CheckoutResponse> {
     return this.billing.startCardChange(originOf(request), langOf(body?.lang));
+  }
+
+  // R470: the saved card is forgotten; time already paid for is kept.
+  @Delete("card")
+  @ApiOkResponse({ type: SubscriptionOverviewDto })
+  removeCard(): Promise<SubscriptionOverview> {
+    return this.billing.removeCard();
   }
 
   @Post("payments/:orderId/confirm")

@@ -1,6 +1,15 @@
 
 
-import type { AppointmentStatus, AppointmentSummary, TenantUserRole, Visit, VisitSlot, NoShowHistory } from "./entities";
+import type {
+  AppointmentStatus,
+  AppointmentSummary,
+  TenantUserRole,
+  Visit,
+  VisitSlot,
+  NoShowHistory,
+  ServicePlace,
+  VisitPlace,
+} from "./entities";
 import type { TenantColors } from "./colors";
 import type { LocalizedText } from "./i18n";
 import type { PlanName } from "./plans";
@@ -29,6 +38,12 @@ export interface UpdateTenantBookingRulesRequest {
   changeCutoffHours?: number;
   // R440
   customersChooseProfessional?: boolean;
+  // R610: one of REMINDER_HOURS_OPTIONS
+  reminderHoursBefore?: number;
+  // R630: one of TRAVEL_BUFFER_OPTIONS
+  travelBufferMinutes?: number;
+  // R630: an amount like "10" or "7.50"; "0" or empty = no fee
+  homeVisitFee?: string | null;
 }
 
 export interface UpdateTenantCopyRequest {
@@ -93,6 +108,11 @@ export interface CreateAppointmentRequest {
   // R250: the hold taken when the time was picked. Optional — a booking without
   // one (or with an expired one) still goes through while the time is free.
   holdId?: string;
+  // R630: where; at the customer's address, the address is required
+  place?: VisitPlace;
+  customerAddress?: string;
+  customerAddressDetails?: string;
+  customerAddressNote?: string;
   /** From VerifyPhoneResponse — proves this phone number was verified. */
   verificationToken: string;
 }
@@ -120,6 +140,40 @@ export interface AvailabilityQuery {
   date: string;
   // R250: the asker's own hold, so the time they're holding stays on their list
   holdId?: string;
+  // R630: omitted = at the business
+  place?: VisitPlace;
+}
+
+/** R640: booking by time first — when anything at all can start on a day. */
+export interface OpenStartsQuery {
+  date: string;
+  // R150: that branch's professionals (plus those at every branch)
+  locationId?: string;
+  // R250: the asker's own hold, so the time they're holding stays on their list
+  holdId?: string;
+  // R630: omitted = at the business
+  place?: VisitPlace;
+}
+
+/** R640: what can still be booked at one chosen start, given the services picked so far. */
+export interface StartFitQuery {
+  date: string;
+  /** HH:mm on the salon's clock. */
+  time: string;
+  /** Picked so far, in order; may be empty. */
+  serviceIds: string[];
+  locationId?: string;
+  holdId?: string;
+  place?: VisitPlace;
+}
+
+export interface StartFit {
+  /** The services picked so far still fit at that start (true when none are picked). */
+  fits: boolean;
+  /** Services that could be added after them and still start then (none at the R210 limit). */
+  serviceIds: string[];
+  /** Professionals free to do all the picked services alone, starting then (none when nothing is picked). */
+  professionalIds: string[];
 }
 
 /** R250: hold the time just picked while the customer finishes booking. */
@@ -132,6 +186,8 @@ export interface HoldSlotRequest {
   time: string;
   /** The customer's previous hold, released by this one. */
   replaceHoldId?: string;
+  // R630
+  place?: VisitPlace;
 }
 
 export interface HoldSlotResponse {
@@ -150,6 +206,8 @@ export interface CmsAvailabilityQuery {
   date: string;
 
   appointmentId?: string;
+  // R630: a home visit's slots keep travel time free
+  place?: VisitPlace;
 }
 
 export interface CmsAppointmentListQuery {
@@ -180,10 +238,14 @@ export interface DashboardPeriod {
   bookings: number;
   /** Of `bookings`, the ones the customer made online (no staff author). */
   onlineBookings: number;
-  /** Appointments (segments), all statuses: the cancellation rate's denominator. */
-  appointments: number;
+  /**
+   * Every booking made for the period, cancelled ones too: `bookings` plus
+   * `cancelled`. The cancellation rate's denominator.
+   */
+  bookingsMade: number;
   completed: number;
   noShows: number;
+  /** Bookings cancelled outright — every part of the visit cancelled. Counted like `bookings`. */
   cancelled: number;
   /** Clients (by phone) whose first non-cancelled appointment falls in this period. */
   newClients: number;
@@ -217,6 +279,7 @@ export interface DashboardSummary {
 export interface CreateCmsAppointmentRequest {
   serviceIds: string[];
 
+  /** A professional id, or "any": whoever qualified is free then, chosen fairly (R450). */
   professionalId?: string;
   // R150: required when the tenant has locations
   locationId?: string;
@@ -227,6 +290,11 @@ export interface CreateCmsAppointmentRequest {
   notes?: string;
   // R60: acknowledge the conflicts a 409 named and book anyway
   override?: boolean;
+  // R630: where; at the customer's address, the address is required
+  place?: VisitPlace;
+  customerAddress?: string;
+  customerAddressDetails?: string;
+  customerAddressNote?: string;
 }
 
 export interface UpdateCmsAppointmentRequest {
@@ -238,6 +306,11 @@ export interface UpdateCmsAppointmentRequest {
 
   serviceIds?: string[];
   override?: boolean;
+  // R630: a different place or address (place changes only for a one-segment booking)
+  place?: VisitPlace;
+  customerAddress?: string;
+  customerAddressDetails?: string | null;
+  customerAddressNote?: string | null;
 }
 
 // R100: no automatic transition ever happens
@@ -309,6 +382,10 @@ export interface CreateServiceRequest {
   /** R510: null/omitted = uncategorized. A new service goes last in its category. */
   categoryId?: string | null;
   professionalIds: string[];
+  /** R630: omitted = at the business */
+  place?: ServicePlace;
+  /** R630: whether the salon's home-visit fee applies; omitted = yes */
+  homeVisitFeeApplies?: boolean;
 }
 
 export interface UpdateServiceRequest {
@@ -326,6 +403,9 @@ export interface UpdateServiceRequest {
   professionalIds?: string[];
   // R60: deactivation (and reactivation)
   isActive?: boolean;
+  /** R630: existing bookings keep their place and fee */
+  place?: ServicePlace;
+  homeVisitFeeApplies?: boolean;
 }
 
 /** R510 */
@@ -561,6 +641,8 @@ export interface AdminTenantSummary {
     /** null = never paid. */
     paidThrough: string | null;
     free: boolean;
+    /** R470: cancelled — no renewal at `paidThrough`; can be undone until then. */
+    cancelAtPeriodEnd: boolean;
     /** R500: texts sent this calendar month (salon's clock) — the platform's cost; no salon has a limit. */
     smsThisMonth: number;
   };
@@ -632,13 +714,62 @@ export interface AdminCreatePlanRequest {
   offered: boolean;
 }
 
-/** R430: the platform admin grants (or takes back) free use, or extends a trial. */
+/** R480: free time the platform admin can give a salon. */
+export type FreePeriod = "2_weeks" | "1_month" | "2_months";
+
+/** R430/R470/R480: the platform admin grants (or takes back) free use, gives free time, ends a trial, or cancels (or resumes) the subscription. */
 export interface AdminUpdateSubscriptionRequest {
   free?: boolean;
-  /** Days added to the trial, counted from the later of now and the current trial end. */
-  extendTrialDays?: number;
+  /**
+   * Free time, added where the salon's access ends: paid months are pushed back
+   * (the next charge with them), otherwise the trial runs longer.
+   */
+  freePeriod?: FreePeriod;
   /** Ends a running trial now: the salon pays from today (or enters its grace period). */
   endTrial?: boolean;
+  /** R470: cancels (or resumes) a paying salon's subscription, as its owner can: it ends with the paid month. */
+  cancelAtPeriodEnd?: boolean;
+}
+
+// ---- R650: a salon's upcoming bookings, imported from a spreadsheet by the platform admin ----
+
+/** The file, as the admin page sends it: checked first (`commit: false`), then imported. */
+export interface AdminImportBookingsRequest {
+  fileName: string;
+  /** The file's bytes, base64. An .xlsx (the salon's template, or any sheet with its columns) or a UTF-8 .csv. */
+  data: string;
+  /** false = check only: every row is tried exactly as the import would, then nothing is kept. */
+  commit: boolean;
+  /** Book over clashes (R60) — overlapping bookings, time off, outside working hours — as staff may. */
+  bookOverClashes?: boolean;
+}
+
+/**
+ * One row's fate. `ready` (checked, would import) and `imported` are the good
+ * ones; `duplicate` is already in the calendar (or earlier in the file) and is
+ * skipped, so a file can be imported again safely; `clash` imports only when
+ * booking over clashes; `error` never does.
+ */
+export type ImportRowOutcome = "ready" | "imported" | "duplicate" | "clash" | "error";
+
+export interface ImportRowResult {
+  /** The spreadsheet's own row number, to find it there. */
+  row: number;
+  outcome: ImportRowOutcome;
+  /** Why, for anything but ready/imported. */
+  message: string | null;
+  date: string;
+  time: string;
+  customer: string;
+  services: string[];
+  /** Who it was (or would be) booked with — chosen at import time when the row left it blank. */
+  professional: string | null;
+}
+
+export interface AdminImportBookingsResponse {
+  committed: boolean;
+  rows: ImportRowResult[];
+  counts: Record<ImportRowOutcome, number>;
 }
 
 // ---- R470–R490: salons paying the platform ----
@@ -738,4 +869,28 @@ export interface UpdateSubscriptionRequest {
   /** Switch at the next renewal (the current plan clears a pending switch). */
   planId?: SubscriptionPlanId;
   cancelAtPeriodEnd?: boolean;
+}
+
+/** R620: the CMS languages a push notification can be written in. */
+export type PushLocale = "en" | "ka" | "ru";
+
+/** R620: the platform's VAPID public key; null = push isn't configured here, so the CMS hides it. */
+export interface PushConfigResponse {
+  publicKey: string | null;
+}
+
+/** R620: a device's Web Push subscription, as `PushSubscription.toJSON()` gives it, plus the CMS language. */
+export interface SavePushSubscriptionRequest {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  locale: PushLocale;
+}
+
+export interface DeletePushSubscriptionRequest {
+  endpoint: string;
+}
+
+/** R620: 409 from saving — this device's subscription belongs to another salon's login; make a fresh one. */
+export interface PushEndpointTakenResponse {
+  code: "push_endpoint_taken";
 }

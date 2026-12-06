@@ -14,7 +14,7 @@ import { PlanLimitAlert } from "../components/PlanLimitAlert.js";
 import { locationLimitFromError } from "../lib/planLimit.js";
 import { CardSkeleton } from "../components/CardSkeleton.js";
 import {
-  ActionMenu,
+  RowActions,
   type ActionMenuItem,
   Alert,
   Button,
@@ -24,8 +24,9 @@ import {
   TableRow,
   TableEmpty,
 } from "../components/ui/index.js";
+import { ROW_ACTIONS_COLUMN } from "../lib/tableColumns.js";
 
-const COLUMNS = "1.2fr 1.6fr 1fr 100px 60px";
+const COLUMNS = `minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,1fr) 100px ${ROW_ACTIONS_COLUMN}`;
 const TABLE_ROW = "46px";
 
 interface PageData {
@@ -104,7 +105,6 @@ export function LocationsPage() {
 
   function rowActions(location: LocationSummary): ActionMenuItem[] {
     return [
-      { label: t("locations.edit"), icon: "edit", onSelect: () => setEditTarget(location) },
       location.isActive
         ? { label: t("locations.deactivate"), icon: "visibility_off", onSelect: () => setActive(location, false) }
         : { label: t("locations.reactivate"), icon: "visibility", onSelect: () => setActive(location, true) },
@@ -143,10 +143,10 @@ export function LocationsPage() {
               {pager.pageItems.map((location) => (
                 <TableRow key={location.id} columns={COLUMNS}>
                   <div className="font-semibold">{nameOf(location.name, location.nameI18n)}</div>
-                  <div className="text-[13.5px]">
+                  <div className="text-sm">
                     {localizedAddress(location, nameOf)}
                   </div>
-                  <div className="text-[13.5px]">
+                  <div className="text-sm">
                     {t("locations.staffCount", { count: location.professionalIds.length })}
                   </div>
                   <div>
@@ -155,8 +155,10 @@ export function LocationsPage() {
                     </Pill>
                   </div>
                   <div className="flex justify-end">
-                    <ActionMenu
-                      ariaLabel={t("common.rowActions", { name: nameOf(location.name, location.nameI18n) })}
+                    <RowActions
+                      editLabel={t("locations.edit")}
+                      onEdit={() => setEditTarget(location)}
+                      menuLabel={t("common.rowActions", { name: nameOf(location.name, location.nameI18n) })}
                       items={rowActions(location)}
                     />
                   </div>

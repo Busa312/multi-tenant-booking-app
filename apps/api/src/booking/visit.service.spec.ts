@@ -66,6 +66,12 @@ interface Overrides {
   customersChooseProfessional?: boolean;
   /** R490 */
   bookingPaused?: boolean;
+  /** R630: where the services are offered, and the salon's travel time and fee */
+  servicePlace?: string;
+  travelBufferMinutes?: number;
+  homeVisitFee?: Prisma.Decimal;
+  /** R630: whether the salon's fee applies to the services */
+  feeApplies?: boolean;
 }
 
 const setup = (overrides: Overrides = {}) => {
@@ -77,11 +83,21 @@ const setup = (overrides: Overrides = {}) => {
         timezone: "Asia/Tbilisi",
         changeCutoffHours: overrides.cutoffHours ?? 0,
         customersChooseProfessional: overrides.customersChooseProfessional ?? true,
+        travelBufferMinutes: overrides.travelBufferMinutes ?? 30,
+        homeVisitFee: overrides.homeVisitFee ?? new Prisma.Decimal(0),
       }),
     },
     service: {
       findMany: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
-        Promise.resolve([colour, cut].filter((service) => where.id.in.includes(service.id))),
+        Promise.resolve(
+          [colour, cut]
+            .filter((service) => where.id.in.includes(service.id))
+            .map((service) => ({
+              ...service,
+              place: overrides.servicePlace ?? "business",
+              homeVisitFeeApplies: overrides.feeApplies ?? true,
+            })),
+        ),
       ),
     },
     professional: {
@@ -106,6 +122,7 @@ const setup = (overrides: Overrides = {}) => {
       create: jest.fn().mockResolvedValue({ id: "v-new" }),
       update: jest.fn(({ data }: { data: Record<string, unknown> }) => Promise.resolve(visitRow(data))),
       findUniqueOrThrow: jest.fn().mockResolvedValue(visitRow({ id: "v-new" })),
+      findFirstOrThrow: jest.fn().mockResolvedValue(visitRow()),
     },
     appointment: {
       create: jest.fn().mockResolvedValue({}),
@@ -207,7 +224,8 @@ describe("cancel", () => {
   it("cancels every still-booked segment and kills the link", async () => {
     const { service, tx } = setup();
 
-    await service.cancel(TOKEN);
+    // R620: says it cancelled something, so staff are told
+    await expect(service.cancel(TOKEN)).resolves.toMatchObject({ cancelled: true });
 
     expect(tx.appointment.updateMany).toHaveBeenCalledWith({
       where: { tenantId: TENANT_ID, visitId: "v1", status: "booked" },
@@ -231,7 +249,8 @@ describe("cancel", () => {
       visit: visitRow({ appointments: [segment({ status: "cancelled" }), segment({ id: "a2", status: "completed" })] }),
     });
 
-    await service.cancel(TOKEN);
+    // R620: and says so, so a repeated tap doesn't alert staff twice
+    await expect(service.cancel(TOKEN)).resolves.toMatchObject({ cancelled: false });
 
     expect(tx.appointment.updateMany).not.toHaveBeenCalled();
     expect(tx.visit.update).not.toHaveBeenCalled();
@@ -239,6 +258,18 @@ describe("cancel", () => {
 });
 
 describe("reschedule", () => {
+  // R610
+  it("clears each segment's reminder and confirmation, so the new time gets its own", async () => {
+    const { service, tx } = setup();
+
+    await service.reschedule(TOKEN, "2026-08-07", "10:00");
+
+    for (const [args] of tx.appointment.update.mock.calls as [{ data: Record<string, unknown> }][]) {
+      expect(args.data).toMatchObject({ reminderSentAt: null, confirmedAt: null });
+    }
+    expect(tx.appointment.update).toHaveBeenCalledTimes(2);
+  });
+
   it("moves the whole visit, each segment keeping its professional (R230)", async () => {
     const { service, availability } = setup();
 
@@ -612,5 +643,109 @@ describe("resend lookup", () => {
         some: { phoneKey: "995555123456", status: { not: "cancelled" }, startAt: { gt: NOW } },
       },
     });
+  });
+});
+
+// R610: "I'll be there", from the reminder's link
+describe("confirm", () => {
+  it("marks every still-booked segment confirmed, once", async () => {
+    const { service, tx } = setup();
+
+    await service.confirm(TOKEN);
+
+    expect(tx.appointment.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: TENANT_ID, visitId: "v1", status: "booked", confirmedAt: null },
+      data: { confirmedAt: NOW },
+    });
+  });
+
+  it("is allowed past the change deadline — confirming isn't changing (R300)", async () => {
+    const { service, tx } = setup({ cutoffHours: 48 });
+    await expect(service.confirm(TOKEN)).resolves.toBeDefined();
+    expect(tx.appointment.updateMany).toHaveBeenCalled();
+  });
+
+  it("refuses a visit with nothing still booked", async () => {
+    const { service, tx } = setup({ visit: visitRow({ appointments: [segment({ status: "cancelled" })] }) });
+    await expect(service.confirm(TOKEN)).rejects.toThrow(BadRequestException);
+    expect(tx.appointment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses a visit that has already started", async () => {
+    const { service } = setup({ visit: visitRow({ appointments: [segment({ startAt: PAST })] }) });
+    await expect(service.confirm(TOKEN)).rejects.toThrow(BadRequestException);
+  });
+});
+
+// R630: visits at the customer's address
+describe("home visits", () => {
+  const home = (overrides: Record<string, unknown> = {}) =>
+    createInput({ place: "customer", locationId: undefined, customerAddress: "Vazha-Pshavela 12", customerAddressNote: "gate 42", ...overrides });
+
+  it("stores the address and the travel time on every segment, and the fee once, on the first", async () => {
+    const { service, tx } = setup({ servicePlace: "either", homeVisitFee: new Prisma.Decimal("10.00") });
+
+    await service.create(home());
+
+    const written = tx.appointment.create.mock.calls.map((call) => call[0].data as Record<string, unknown>);
+    expect(written).toHaveLength(2);
+    for (const data of written) {
+      expect(data).toMatchObject({
+        place: "customer",
+        customerAddress: "Vazha-Pshavela 12",
+        customerAddressNote: "gate 42",
+        travelMinutes: 30,
+        locationId: null,
+      });
+    }
+    expect(String(written[0]?.homeVisitFee)).toBe("10");
+    expect(written[1]?.homeVisitFee).toBe(0);
+  });
+
+  it("plans with the salon's travel time and no branch", async () => {
+    const { service, availability } = setup({ servicePlace: "customer", travelBufferMinutes: 45 });
+    await service.create(home());
+    expect(availability.visitPlanAtIn.mock.calls[0]?.[1]).toMatchObject({ place: "customer", travelMinutes: 45, locationId: null });
+  });
+
+  it("charges nothing when the fee applies to none of the visit's services", async () => {
+    const { service, tx } = setup({ servicePlace: "either", homeVisitFee: new Prisma.Decimal("10.00"), feeApplies: false });
+    await service.create(home());
+    expect(tx.appointment.create.mock.calls[0]?.[0]?.data?.homeVisitFee).toBe(0);
+  });
+
+  it("charges nothing when the salon has no fee", async () => {
+    const { service, tx } = setup({ servicePlace: "either" });
+    await service.create(home());
+    expect(tx.appointment.create.mock.calls[0]?.[0]?.data?.homeVisitFee).toBe(0);
+  });
+
+  it("needs the address, and is refused before anything is planned", async () => {
+    const { service, availability } = setup({ servicePlace: "either" });
+    await expect(service.create(home({ customerAddress: undefined }))).rejects.toThrow("customerAddress is required");
+    expect(availability.visitPlanAtIn).not.toHaveBeenCalled();
+  });
+
+  it("refuses a branch, and a service only offered at the business", async () => {
+    await expect(setup({ servicePlace: "either" }).service.create(home({ locationId: "loc-a" }))).rejects.toThrow(
+      "a visit at the customer's address has no location",
+    );
+    await expect(setup().service.create(home())).rejects.toThrow(`"Colour" isn't offered at the customer's address`);
+  });
+
+  it("holds the travel time too", async () => {
+    const { service, tx } = setup({ servicePlace: "either" });
+    await service.hold({ ...home(), replaceHoldId: null });
+    const rows = tx.slotHold.createMany.mock.calls[0]?.[0]?.data as Record<string, unknown>[];
+    expect(rows.every((row) => row.travelMinutes === 30)).toBe(true);
+  });
+
+  it("moves a home visit with the place and travel time it was booked with", async () => {
+    const homeSegments = visitRow().appointments.map((appointment) => ({ ...appointment, place: "customer", travelMinutes: 45 }));
+    const { service, availability } = setup({ visit: visitRow({ appointments: homeSegments }), travelBufferMinutes: 15 });
+
+    await service.reschedule(TOKEN, "2026-08-07", "10:00");
+
+    expect(availability.visitPlanAtIn.mock.calls[0]?.[1]).toMatchObject({ place: "customer", travelMinutes: 45 });
   });
 });

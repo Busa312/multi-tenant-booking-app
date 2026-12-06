@@ -26,7 +26,7 @@ export function SetupStepLocations({ locations, locales, onChanged }: SetupStepL
           {locations.map((location) => (
             <li key={location.id} className="py-2.5">
               <span className="font-semibold">{nameOf(location.name, location.nameI18n)}</span>
-              <span className="block text-sm text-base-content/60">{localizedAddress(location, nameOf)}</span>
+              <span className="block text-sm text-base-content/70">{localizedAddress(location, nameOf)}</span>
             </li>
           ))}
         </ul>

@@ -28,10 +28,10 @@ export function Pagination({ page, pageCount, from, to, total, setPage, classNam
 
   return (
     <nav
-      className={cx("mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px]", className)}
+      className={cx("mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm", className)}
       aria-label={t("common.pagination")}
     >
-      <p className="text-base-content/60 tabular-nums" aria-live="polite">
+      <p className="text-base-content/70 tabular-nums" aria-live="polite">
         {t("common.pageRange", { from, to, total })}
       </p>
       <div className="flex items-center gap-2">

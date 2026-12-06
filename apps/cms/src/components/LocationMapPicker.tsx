@@ -237,7 +237,7 @@ export function LocationMapPicker({ value, onChange, initialQuery }: LocationMap
       {results && (
         <ul className="menu w-full rounded-box border border-base-300 bg-base-100 p-1">
           {results.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-base-content/60">{t("locations.mapNoResults")}</li>
+            <li className="px-3 py-2 text-sm text-base-content/70">{t("locations.mapNoResults")}</li>
           ) : (
             results.map((result) => (
               <li key={`${result.at.lat},${result.at.lng},${result.label}`}>
@@ -266,11 +266,11 @@ export function LocationMapPicker({ value, onChange, initialQuery }: LocationMap
             {t("locations.mapRemovePin")}
           </Button>
         )}
-        <span className="ml-auto text-xs tabular-nums text-base-content/55">
+        <span className="ml-auto text-sm tabular-nums text-base-content/70">
           {value ? `${value.lat.toFixed(6)}, ${value.lng.toFixed(6)}` : t("locations.mapNoPin")}
         </span>
       </div>
-      <p className="text-xs text-base-content/55">{t("locations.mapHint")}</p>
+      <p className="text-sm text-base-content/70">{t("locations.mapHint")}</p>
 
       {problem && (
         <Alert variant="warning" flush>

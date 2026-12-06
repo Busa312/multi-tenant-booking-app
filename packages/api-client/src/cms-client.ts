@@ -50,7 +50,10 @@ import type {
   CreateServiceCategoryRequest,
   UpdateServiceCategoryRequest,
   ReorderServiceCategoriesRequest,
-  ReorderServicesRequest
+  ReorderServicesRequest,
+  PushConfigResponse,
+  SavePushSubscriptionRequest,
+  DeletePushSubscriptionRequest
 } from "@booking/shared-types";
 import { HttpClient, type ApiClientOptions } from "./http";
 
@@ -254,6 +257,11 @@ export class CmsApiClient {
     return this.http.post<CheckoutResponse>("/cms/subscription/card", payload);
   }
 
+  /** R470: forgets the saved card; the overview comes back without it. */
+  removeSubscriptionCard() {
+    return this.http.delete<SubscriptionOverview>("/cms/subscription/card");
+  }
+
   /** Back from Flitt's page: the API asks Flitt how the order went. */
   confirmSubscriptionPayment(orderId: string) {
     return this.http.post<ConfirmPaymentResponse>(`/cms/subscription/payments/${encodeURIComponent(orderId)}/confirm`);
@@ -270,6 +278,19 @@ export class CmsApiClient {
 
   unblockPhone(payload: UnblockPhoneRequest) {
     return this.http.post<void>("/cms/blocked-phones/unblock", payload);
+  }
+
+  // R620: push notifications on this device
+  getPushConfig() {
+    return this.http.get<PushConfigResponse>("/cms/push/config");
+  }
+
+  savePushSubscription(payload: SavePushSubscriptionRequest) {
+    return this.http.put<void>("/cms/push/subscriptions", payload);
+  }
+
+  removePushSubscription(payload: DeletePushSubscriptionRequest) {
+    return this.http.post<void>("/cms/push/subscriptions/remove", payload);
   }
 
   listAppointments(query: CmsAppointmentListQuery = {}) {
@@ -294,6 +315,8 @@ export class CmsApiClient {
     if (query.professionalId) params.set("professionalId", query.professionalId);
     if (query.locationId) params.set("locationId", query.locationId);
     if (query.appointmentId) params.set("appointmentId", query.appointmentId);
+    // R630
+    if (query.place === "customer") params.set("place", query.place);
     return this.http.get<AvailabilitySlot[]>(`/cms/appointments/availability?${params.toString()}`);
   }
 

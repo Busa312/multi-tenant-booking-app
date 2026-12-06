@@ -19,7 +19,9 @@ export function PillList({ items, max }: PillListProps) {
   return (
     <>
       {shown.map((item) => (
-        <Pill key={item}>{item}</Pill>
+        <Pill key={item} title={item}>
+          {item}
+        </Pill>
       ))}
       {hidden.length > 0 && (
         // Focusable, so the folded names reach keyboard and screen-reader users too.

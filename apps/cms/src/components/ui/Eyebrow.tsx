@@ -10,6 +10,6 @@ interface EyebrowProps {
 // to read the same in Georgian, which has no capitals to lean on.
 export function Eyebrow({ children, className }: EyebrowProps) {
   return (
-    <div className={cx("text-[13px] font-medium text-base-content/60", className)}>{children}</div>
+    <div className={cx("text-sm font-medium text-base-content/70", className)}>{children}</div>
   );
 }

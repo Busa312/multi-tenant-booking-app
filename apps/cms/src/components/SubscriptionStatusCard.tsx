@@ -45,6 +45,7 @@ export function SubscriptionStatusCard({ overview, timezone, busy, onCancel, onR
     if (overview.cancelAtPeriodEnd) lines.push(t("subscription.cancelledEnds", { date: date(overview.paidThrough) }));
     else if (nextPlanName) lines.push(t("subscription.switchesOn", { plan: nextPlanName, date: date(overview.paidThrough) }));
     else if (overview.card) lines.push(t("subscription.renewsOn", { date: date(overview.paidThrough) }));
+    else lines.push(t("subscription.noCardRenews"));
   }
   if (overview.status === "past_due" && overview.graceEndsAt) {
     lines.push(t("subscription.pastDue", { date: date(overview.graceEndsAt) }));
@@ -79,7 +80,7 @@ export function SubscriptionStatusCard({ overview, timezone, busy, onCancel, onR
       {plan && overview.paidThrough && overview.status !== "free" && (
         <p className="mt-3">
           <span className="font-display text-5xl leading-none font-bold tabular-nums">{Number(plan.price)} ₾</span>
-          <span className="ml-1.5 text-sm text-base-content/60">{t("subscription.perMonth")}</span>
+          <span className="ml-1.5 text-sm text-base-content/70">{t("subscription.perMonth")}</span>
         </p>
       )}
 

@@ -7,6 +7,8 @@ interface FieldProps {
   htmlFor?: string;
   /** Muted helper line under the control. */
   hint?: ReactNode;
+  /** What's wrong with the value, in red under the control (the control itself is outlined by its caller). */
+  error?: ReactNode;
   /** Drop the bottom gutter — for a field that is the whole of its container. */
   flush?: boolean;
   children: ReactNode;
@@ -15,7 +17,7 @@ interface FieldProps {
 
 // Label + control wrapper. Owns the vertical rhythm between fields so pages
 // stop hand-tuning margins on every input.
-export function Field({ label, htmlFor, hint, flush, children, className }: FieldProps) {
+export function Field({ label, htmlFor, hint, error, flush, children, className }: FieldProps) {
   return (
     <div className={cx("flex flex-col gap-1.5", !flush && "mb-4", className)}>
       {label && (
@@ -24,7 +26,8 @@ export function Field({ label, htmlFor, hint, flush, children, className }: Fiel
         </label>
       )}
       {children}
-      {hint && <p className="text-xs text-base-content/60">{hint}</p>}
+      {hint && <p className="text-sm text-base-content/70">{hint}</p>}
+      {error && <p className="text-sm font-medium text-error">{error}</p>}
     </div>
   );
 }
