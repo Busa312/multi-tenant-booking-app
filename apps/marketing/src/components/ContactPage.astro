@@ -48,7 +48,7 @@ const f = t.contact;
           placeholder={f.phonePlaceholder}
           pattern={String.raw`\+?[0-9 \(\)\-]{6,40}`}
         />
-        <ContactField label={f.email} name="email" type="email" optionalLabel={f.optional} maxlength={max.email} autocomplete="email" />
+        <ContactField label={f.email} name="email" type="email" required maxlength={max.email} autocomplete="email" />
       </div>
       <label class="flex flex-col gap-2">
         <span class="text-sm font-medium">

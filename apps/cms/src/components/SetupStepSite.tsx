@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n/I18nContext.js";
+import { fromSetupStep } from "../lib/setupSteps.js";
 import { ButtonLink } from "./ui/index.js";
 
 interface SetupStepSiteProps {
@@ -7,8 +8,8 @@ interface SetupStepSiteProps {
 
 /**
  * R420 step 5: how the booking site looks and reads. The defaults work, so
- * this is the step most salons can skip; it points at the two settings pages
- * rather than repeating them.
+ * this is the step most salons can skip; it points at the two settings pages (languages and text first, then colours)
+ * rather than repeating them. Saving on either brings the owner back here.
  */
 export function SetupStepSite({ siteUrl }: SetupStepSiteProps) {
   const { t } = useI18n();
@@ -17,11 +18,11 @@ export function SetupStepSite({ siteUrl }: SetupStepSiteProps) {
     <>
       <p className="text-base-content/70">{t("setup.siteIntro")}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <ButtonLink to="/settings/colors" variant="secondary" icon="palette">
-          {t("setup.siteColors")}
-        </ButtonLink>
-        <ButtonLink to="/settings/public-site" variant="secondary" icon="edit_note">
+        <ButtonLink to={fromSetupStep("/settings/public-site", "site")} variant="secondary" icon="edit_note">
           {t("setup.siteText")}
+        </ButtonLink>
+        <ButtonLink to={fromSetupStep("/settings/colors", "site")} variant="secondary" icon="palette">
+          {t("setup.siteColors")}
         </ButtonLink>
       </div>
       {siteUrl && (

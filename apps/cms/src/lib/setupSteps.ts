@@ -35,3 +35,9 @@ export function nextSetupStep(status: OnboardingStatus, id: OnboardingStepId): O
 }
 
 export const doneCount = (status: OnboardingStatus): number => status.steps.filter((step) => step.done).length;
+
+/** The URL parameter a setup step adds to a page it sends the owner to. */
+export const SETUP_RETURN_PARAM = "setup";
+
+/** A link from a setup step to another page; saving there leads back to the step (`useBackToSetup`). */
+export const fromSetupStep = (path: string, step: OnboardingStepId): string => `${path}?${SETUP_RETURN_PARAM}=${step}`;

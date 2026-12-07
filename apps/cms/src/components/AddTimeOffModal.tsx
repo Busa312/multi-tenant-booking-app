@@ -5,7 +5,7 @@ import { useI18n } from "../i18n/I18nContext.js";
 import { useLocalizedName } from "../lib/useLocalizedName.js";
 import { tenantWallTimeToUtc } from "../lib/tenantTime.js";
 import { Modal } from "./Modal.js";
-import { Alert, Button, Field, Select, TextInput } from "./ui/index.js";
+import { Alert, Button, Field, Select, TextInput, TimeInput } from "./ui/index.js";
 
 interface AddTimeOffModalProps {
   professionals: ProfessionalSummary[];
@@ -24,6 +24,9 @@ interface AddTimeOffModalProps {
  * owner working from another timezone must block the hours their customers
  * would have walked in during, so the values go through `tenantWallTimeToUtc`
  * rather than `new Date(...)`.
+ *
+ * Each end is a date plus a typed 24-hour time rather than one
+ * `datetime-local`, which a browser draws in its own locale — AM/PM in en-US.
  */
 export function AddTimeOffModal({
   professionals,
@@ -36,8 +39,10 @@ export function AddTimeOffModal({
   const { t } = useI18n();
   const nameOf = useLocalizedName();
   const [professionalId, setProfessionalId] = useState(defaultProfessionalId ?? "");
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -52,6 +57,9 @@ export function AddTimeOffModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    // "YYYY-MM-DDTHH:MM", the shape `tenantWallTimeToUtc` takes; compares chronologically as text.
+    const startAt = startDate && startTime ? `${startDate}T${startTime}` : "";
+    const endAt = endDate && endTime ? `${endDate}T${endTime}` : "";
 
     if (!startAt || !endAt) {
       setError(t("hours.errTimeOffRequired"));
@@ -107,24 +115,44 @@ export function AddTimeOffModal({
           )}
         </Field>
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-x-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-3">
           <Field label={t("hours.from")} htmlFor="timeoff-from" className="min-w-0">
-            <TextInput
-              id="timeoff-from"
-              type="datetime-local"
-              value={startAt}
-              onChange={(e) => setStartAt(e.target.value)}
-              required
-            />
+            <div className="flex gap-2">
+              <TextInput
+                id="timeoff-from"
+                type="date"
+                className="flex-auto"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+              <TimeInput
+                className="w-20 flex-none"
+                aria-label={`${t("hours.from")}: ${t("bookings.fieldTime")}`}
+                value={startTime}
+                onChange={setStartTime}
+                required
+              />
+            </div>
           </Field>
           <Field label={t("hours.to")} htmlFor="timeoff-to" className="min-w-0">
-            <TextInput
-              id="timeoff-to"
-              type="datetime-local"
-              value={endAt}
-              onChange={(e) => setEndAt(e.target.value)}
-              required
-            />
+            <div className="flex gap-2">
+              <TextInput
+                id="timeoff-to"
+                type="date"
+                className="flex-auto"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                required
+              />
+              <TimeInput
+                className="w-20 flex-none"
+                aria-label={`${t("hours.to")}: ${t("bookings.fieldTime")}`}
+                value={endTime}
+                onChange={setEndTime}
+                required
+              />
+            </div>
           </Field>
         </div>
 

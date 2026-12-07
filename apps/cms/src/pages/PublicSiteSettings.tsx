@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { LocalizedText } from "@booking/shared-types";
 import { SUPPORTED_CONTENT_LOCALES, enabledLocalesOf } from "@booking/shared-types";
 import { cachedApi } from "../lib/cache.js";
+import { useBackToSetup } from "../lib/useBackToSetup.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { AppShell } from "../components/AppShell.js";
 import { LocalizedField } from "../components/LocalizedField.js";
@@ -29,6 +30,7 @@ export function PublicSiteSettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const backToSetup = useBackToSetup();
 
   function load() {
     cachedApi
@@ -67,7 +69,7 @@ export function PublicSiteSettingsPage() {
         description: data.description.trim(),
         descriptionI18n: data.descriptionI18n,
       });
-      setSaved(true);
+      if (!backToSetup()) setSaved(true);
     } catch {
       setError(t("publicSite.errSave"));
     } finally {

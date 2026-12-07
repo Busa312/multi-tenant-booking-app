@@ -2,13 +2,14 @@ import { useState, type FormEvent } from "react";
 import type { LocalizedText, LocationSummary } from "@booking/shared-types";
 import { cachedApi } from "../lib/cache.js";
 import { locationLimitFromError } from "../lib/planLimit.js";
+import { GEORGIA_CODE, withGeorgiaCode, withoutGeorgiaCode } from "../lib/formatPhone.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { Modal } from "./Modal.js";
 import { PlanLimitAlert } from "./PlanLimitAlert.js";
 import { LocalizedField } from "./LocalizedField.js";
 import { ContentLocaleSelect } from "./ContentLocaleSelect.js";
 import { LocationMapPicker, type LatLng } from "./LocationMapPicker.js";
-import { Alert, Button, Field, TextInput } from "./ui/index.js";
+import { Alert, Button, Field, InputGroup } from "./ui/index.js";
 
 interface EditLocationModalProps {
   target: LocationSummary | "new";
@@ -51,7 +52,7 @@ export function EditLocationModal({ target, locales, onClose, onSaved }: EditLoc
   );
   const [city, setCity] = useState(isNew ? "" : (target.city ?? ""));
   const [cityI18n, setCityI18n] = useState<LocalizedText>(isNew ? {} : (target.cityI18n ?? {}));
-  const [phone, setPhone] = useState(isNew ? "" : (target.phone ?? ""));
+  const [phone, setPhone] = useState(isNew ? "" : withoutGeorgiaCode(target.phone ?? ""));
   const [latitude, setLatitude] = useState(isNew ? "" : (target.latitude ?? ""));
   const [longitude, setLongitude] = useState(isNew ? "" : (target.longitude ?? ""));
 
@@ -83,7 +84,7 @@ export function EditLocationModal({ target, locales, onClose, onSaved }: EditLoc
         addressLineI18n,
         city: city.trim() || null,
         cityI18n,
-        phone: phone.trim() || null,
+        phone: withGeorgiaCode(phone),
         latitude: latitude.trim() || null,
         longitude: longitude.trim() || null,
       };
@@ -162,12 +163,14 @@ export function EditLocationModal({ target, locales, onClose, onSaved }: EditLoc
           />
 
           <Field label={t("locations.phoneLabel")} htmlFor="location-phone">
-            <TextInput
+            {/* The country code is fixed: only the number after it is typed */}
+            <InputGroup
               id="location-phone"
               type="tel"
+              leading={GEORGIA_CODE}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+995 555 00 00 00"
+              placeholder="555 00 00 00"
             />
           </Field>
         </div>

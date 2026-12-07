@@ -16,7 +16,7 @@ interface ServiceCategorySectionProps {
   onMoveDown?: () => void;
   professionalNames: (service: ServiceSummary) => string[];
   serviceActions: (service: ServiceSummary) => ActionMenuItem[];
-  /** R510: adds a service straight into this category; absent for the uncategorized group. */
+  /** R510: adds a service to this category — a new one, or one moved in; absent for the uncategorized group. */
   onAddToCategory?: () => void;
   /** The visible Edit on each row. */
   onEditService: (service: ServiceSummary) => void;

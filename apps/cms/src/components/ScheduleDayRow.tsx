@@ -1,7 +1,7 @@
 import type { BusinessHours } from "@booking/shared-types";
 import { useI18n } from "../i18n/I18nContext.js";
 import { isValidWindow, windowOf, type DayHours } from "../lib/weekSchedule.js";
-import { Button, Checkbox, Pill, TextInput } from "./ui/index.js";
+import { Button, Checkbox, Pill, TimeInput } from "./ui/index.js";
 import { WEEK_ROW } from "../lib/scheduleGridClasses.js";
 
 export type ScheduleScope = "organisation" | "professional";
@@ -35,8 +35,8 @@ const DEFAULT_END = "17:00";
  *
  * Fully controlled: every edit goes to the page's draft and nothing here
  * touches the network. That is also why the times now report on change rather
- * than on blur — the old debounce-by-blur existed solely to keep a `<input
- * type="time">` from firing a request mid-edit, and with no request to fire,
+ * than on blur — the old debounce-by-blur existed solely to keep a time field
+ * from firing a request mid-edit, and with no request to fire,
  * waiting for blur only delayed the validation message.
  */
 export function ScheduleDayRow({
@@ -56,24 +56,22 @@ export function ScheduleDayRow({
     <div className="flex min-w-0 items-center gap-2">
       {/* Labels carry the day: there are seven of these pairs on the page, and
           fourteen controls all announcing "Start"/"End" would be unnavigable. */}
-      <TextInput
-        type="time"
-        className="flex-auto min-w-28! @min-[621px]:max-w-[130px]"
+      <TimeInput
+        className="w-full flex-auto min-w-20! @min-[621px]:max-w-[130px]"
         aria-label={t("hours.startOn", { day: dayLabel })}
         value={own.startTime}
         disabled={busy}
-        onChange={(e) => onChange({ ...own, startTime: e.target.value })}
+        onChange={(time) => onChange({ ...own, startTime: time })}
       />
       <span className="flex-none text-base-content/70" aria-hidden="true">
         –
       </span>
-      <TextInput
-        type="time"
-        className="flex-auto min-w-28! @min-[621px]:max-w-[130px]"
+      <TimeInput
+        className="w-full flex-auto min-w-20! @min-[621px]:max-w-[130px]"
         aria-label={t("hours.endOn", { day: dayLabel })}
         value={own.endTime}
         disabled={busy}
-        onChange={(e) => onChange({ ...own, endTime: e.target.value })}
+        onChange={(time) => onChange({ ...own, endTime: time })}
       />
     </div>
   );

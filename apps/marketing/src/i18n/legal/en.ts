@@ -37,7 +37,7 @@ export const en: LegalMessages = {
             head: ["Information", "What we use it for", "Legal basis", "How long we keep it"],
             rows: [
               [
-                "Your name, business name and phone number, and optionally your email and a message, from the contact form",
+                "Your name, business name, phone number and email, and optionally a message, from the contact form",
                 "To reply to you and to set up your account",
                 "Steps you asked for before a contract",
                 "12 months after our last reply, unless you become a customer",

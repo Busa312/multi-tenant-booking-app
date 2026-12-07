@@ -6,6 +6,7 @@ export { ActionMenu, type ActionMenuItem } from "./ActionMenu.js";
 export { RowActions } from "./RowActions.js";
 export { ButtonLink } from "./ButtonLink.js";
 export { TextInput } from "./TextInput.js";
+export { TimeInput } from "./TimeInput.js";
 export { Textarea } from "./Textarea.js";
 export { Select, type SelectOption } from "./Select.js";
 export { Field } from "./Field.js";
