@@ -61,7 +61,8 @@ export class JwtAuthGuard extends AuthGuard("jwt") {
 
     const user = await this.prisma.forTenant((tx) =>
       tx.tenantUser.findFirst({
-        where: { id: claims.sub, tenantId: claims.tenantId },
+        // R660: no session survives its account being deleted (the session version was bumped too).
+        where: { id: claims.sub, tenantId: claims.tenantId, tenant: { deletionRequestedAt: null } },
         select: { isActive: true, sessionVersion: true },
       }),
     );

@@ -32,6 +32,8 @@ const prismaTenant = (overrides: Partial<Parameters<typeof serializeTenant>[0]> 
   onboardingSkipped: [],
   onboardingDismissedAt: null,
   onboardingFinishedAt: null,
+  deletionRequestedAt: null,
+  deletionRequestedBy: null,
   createdAt: new Date("2026-01-02T03:04:05.678Z"),
   ...overrides,
 });
@@ -68,6 +70,7 @@ const prismaAppointment = (overrides: Partial<Parameters<typeof serializeAppoint
   notes: null,
   reminderSentAt: null,
   confirmedAt: null,
+  anonymizedAt: null,
   place: "business",
   customerAddress: null,
   customerAddressDetails: null,

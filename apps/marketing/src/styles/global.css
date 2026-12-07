@@ -31,13 +31,24 @@
   }
 
   /* Big headings are set tight — but Georgian letters reach far above and
-     below the line, so they get more room. Headings use leading-(--heading-leading). */
+     below the line, and Russian is set in Noto Sans (Archivo has no Cyrillic),
+     whose у, р, д hang lower than Archivo's descenders: both get more room, or
+     the highlighter on the next line paints over them. Headings use
+     leading-(--heading-leading). The highlighter's box follows Archivo's
+     metrics, so it is stretched by --mark-drop to cover those descenders. */
   :root {
     --heading-leading: 1.04;
+    --mark-drop: 0em;
   }
 
   :root:lang(ka) {
     --heading-leading: 1.22;
+    --mark-drop: 0.1em;
+  }
+
+  :root:lang(ru) {
+    --heading-leading: 1.16;
+    --mark-drop: 0.06em;
   }
 }
 

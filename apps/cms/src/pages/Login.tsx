@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "@booking/api-client";
 import { useAuth } from "../auth/AuthContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { cmsApiClient } from "../lib/api.js";
+import { formatInstantDate } from "../lib/tenantTime.js";
 import { AuthLayout } from "../components/AuthLayout.js";
 import { Alert, Button, Field, Icon, InputGroup, TextInput } from "../components/ui/index.js";
 import { runningInstalled } from "../lib/installPrompt.js";
+import { platformContactEmail } from "../lib/brand.js";
 
 const PUBLIC_SITE_BASE_DOMAIN = import.meta.env.VITE_PUBLIC_SITE_BASE_DOMAIN as string | undefined;
 
@@ -17,8 +19,10 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { login, sessionExpired } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
+  // R660: arriving from deleting the account — the date it is erased, already formatted.
+  const accountDeleted = (useLocation().state as { accountDeleted?: string } | null)?.accountDeleted ?? null;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -28,6 +32,12 @@ export function LoginPage() {
       login(await cmsApiClient.login({ subdomain, email, password }));
       navigate("/");
     } catch (err) {
+      // R660: the right password for a deleted account — say so, and until when it can be restored
+      const body = err instanceof ApiError ? (err.body as { code?: string; eraseAt?: string } | undefined) : undefined;
+      if (body?.code === "account_deleted" && body.eraseAt) {
+        setError(t("login.errorDeleted", { date: deletedDate(body.eraseAt, lang), email: platformContactEmail }));
+        return;
+      }
       // R330: a locked account (too many failures) says so, rather than "wrong password" forever
       setError(
         t(
@@ -94,7 +104,10 @@ export function LoginPage() {
 
       {/* Says why they're back here, rather than leaving a timed-out session
           looking like the app forgot them. A live credential error wins. */}
-      {sessionExpired && !error && <Alert variant="warning">{t("login.sessionExpired")}</Alert>}
+      {accountDeleted && !error && (
+        <Alert variant="success">{t("login.accountDeleted", { date: accountDeleted, email: platformContactEmail })}</Alert>
+      )}
+      {sessionExpired && !accountDeleted && !error && <Alert variant="warning">{t("login.sessionExpired")}</Alert>}
       {error && <Alert>{error}</Alert>}
 
       <Button type="submit" fullWidth disabled={submitting}>
@@ -113,4 +126,9 @@ export function LoginPage() {
       )}
     </AuthLayout>
   );
+}
+
+/** The day a deleted account is erased, on the viewer's own calendar (no salon time zone before signing in). */
+function deletedDate(iso: string, lang: string): string {
+  return formatInstantDate(iso, Intl.DateTimeFormat().resolvedOptions().timeZone, lang);
 }

@@ -93,6 +93,7 @@ td a { color:var(--ink); }
 .contacts td { vertical-align:top; }
 .contacts .msg { max-width:320px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .contacts tr.handled td { color:var(--muted); }
+.contacts small { display:block; color:var(--muted); font-size:12px; margin-top:2px; }
 fieldset { border:0; padding:0; margin:16px 0 0; display:grid; gap:8px; min-width:0; }
 legend { font-size:13px; font-weight:600; padding:0; margin-bottom:6px; }
 label.choice { flex-direction:row; align-items:center; gap:8px; font-weight:500; font-size:14px; }
@@ -125,6 +126,18 @@ button.danger.armed { background:var(--error); color:#fff; border-color:var(--er
 .import-file { margin-top:16px; max-width:420px; }
 .import-rows .msg { max-width:340px; overflow-wrap:anywhere; }
 #import-summary { font-weight:600; margin:20px 0 12px; }
+.pill.deleted { background:#f6e1df; border-color:#e6b9b4; color:var(--error); }
+.deletion small { display:block; color:var(--muted); font-size:12px; margin-top:4px; max-width:240px; }
+.deletion .row { margin-top:6px; flex-wrap:wrap; }
+.deletion input { width:140px; padding:3px 8px; font-size:12px; }
+.deletion button { padding:3px 8px; font-size:12px; }
+tr.deleted td { color:var(--muted); }
+.mfa-qr { display:block; width:200px; height:200px; margin:0 auto 12px; image-rendering:pixelated; background:#fff; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; background:var(--paper); border:1px solid var(--rule); border-radius:4px; padding:1px 5px; word-break:break-all; }
+.notice { border-left:4px solid var(--accent); }
+.notice .row { justify-content:space-between; align-items:center; }
+#security h3 { font-size:16px; margin:20px 0 6px; }
+#security form.row { max-width:420px; }
 [hidden] { display:none !important; }
 </style>
 </head>
@@ -139,6 +152,7 @@ button.danger.armed { background:var(--error); color:#fff; border-color:var(--er
   <a href="#new-salon" data-tab="new-salon">New salon</a>
   <a href="#contacts" data-tab="contacts">Contact requests<span class="count" id="contacts-count" hidden></span></a>
   <a href="#plans" data-tab="plans">Plans</a>
+  <a href="#security" data-tab="security">Security</a>
 </nav>
 <main>
   <section class="card login" id="login" hidden>
@@ -154,7 +168,54 @@ button.danger.armed { background:var(--error); color:#fff; border-color:var(--er
     </form>
   </section>
 
+  <!-- R670: the second step, after the password -->
+  <section class="card login" id="mfa" hidden>
+    <h1 id="mfa-title">Two-step sign-in</h1>
+    <div id="mfa-enroll" hidden>
+      <p class="hint">The admin page now needs a code from an authenticator app as well as the password (Google Authenticator, 1Password, Authy or similar). Scan this with the app, then type the 6-digit code it shows.</p>
+      <img class="mfa-qr" id="mfa-qr" alt="QR code to scan with the authenticator app">
+      <p class="hint">Can't scan it? Add this key in the app by hand: <code id="mfa-secret"></code></p>
+    </div>
+    <p class="hint" id="mfa-verify-hint" hidden>Type the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+    <form id="mfa-form" novalidate>
+      <label>Code <input id="mfa-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="20" required></label>
+      <p class="error" id="mfa-error" role="alert" hidden></p>
+      <div class="actions"><button class="link" type="button" id="mfa-back">Start over</button><button type="submit" id="mfa-submit">Sign in</button></div>
+    </form>
+  </section>
+
+  <section class="card login" id="recovery" hidden>
+    <h1>Save your recovery codes</h1>
+    <p class="hint">If you lose your phone, each of these signs you in once in place of a code from the app. Keep them somewhere safe, apart from your password. They won't be shown again.</p>
+    <pre id="recovery-codes"></pre>
+    <div class="actions"><button class="secondary" type="button" id="recovery-copy">Copy</button><button type="button" id="recovery-done">I've saved them</button></div>
+  </section>
+
   <section id="app" hidden>
+   <div class="card notice" id="notice" hidden>
+    <div class="row"><span id="notice-text"></span><button class="link" type="button" id="notice-close">Dismiss</button></div>
+   </div>
+
+   <div class="page" data-page="security" id="security" hidden>
+    <div class="card">
+      <h2>Two-step sign-in</h2>
+      <p class="hint" id="security-status">Loading…</p>
+      <h3>New recovery codes</h3>
+      <p class="hint">Makes a new set of 10 and stops the old ones working. Type a current code from the authenticator app to confirm (a recovery code won't do).</p>
+      <form class="row" id="security-form" novalidate>
+        <input id="security-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6-digit code" aria-label="Code from the authenticator app">
+        <button type="submit" id="security-submit">Make new codes</button>
+      </form>
+      <p class="error" id="security-error" role="alert" hidden></p>
+      <div id="security-codes" hidden>
+        <p class="hint">Your new recovery codes. Save them now; they won't be shown again.</p>
+        <pre id="security-codes-list"></pre>
+        <button class="secondary" type="button" id="security-copy">Copy</button>
+      </div>
+      <h3>Lost the phone and the recovery codes?</h3>
+      <p class="hint">Reset two-step sign-in from the database: run <code>DELETE FROM admin_mfa;</code> on this environment's database. The next sign-in sets it up again with a new QR code.</p>
+    </div>
+   </div>
    <div class="page" data-page="new-salon" hidden>
     <div class="card done" id="created" hidden>
       <h2>Salon created</h2>
@@ -300,7 +361,7 @@ let contactsSeen = [];
 // Long lists are paged rather than scrolled.
 const PAGE_SIZE = 20;
 const pages = { tenants: 1, contacts: 1, import: 1 };
-const PAGES = ["salons", "new-salon", "contacts", "plans", "import"];
+const PAGES = ["salons", "new-salon", "contacts", "plans", "import", "security"];
 
 async function api(path, options) {
   const headers = options && options.body !== undefined ? { ...CSRF, "content-type": "application/json" } : CSRF;
@@ -362,6 +423,8 @@ function planLabel(id) {
 
 function signedIn(session) {
   $("login").hidden = true;
+  $("mfa").hidden = true;
+  $("recovery").hidden = true;
   $("app").hidden = false;
   $("tabs").hidden = false;
   showPage();
@@ -371,9 +434,17 @@ function signedIn(session) {
   loadTenants();
   loadPlans();
   loadContacts();
+  loadSecurity();
 }
 
 function signedOut() {
+  $("mfa").hidden = true;
+  $("recovery").hidden = true;
+  $("mfa-qr").removeAttribute("src");
+  $("recovery-codes").textContent = "";
+  $("security-codes-list").textContent = "";
+  $("security-codes").hidden = true;
+  $("notice").hidden = true;
   $("app").hidden = true;
   $("tabs").hidden = true;
   $("who").hidden = true;
@@ -400,11 +471,16 @@ function renderTenants() {
     const row = document.createElement("tr");
     const cell = (text) => { const td = document.createElement("td"); td.textContent = text; row.appendChild(td); return td; };
     const name = cell(tenant.name);
-    name.className = "salon-name";
-    const importButton = document.createElement("button");
-    importButton.type = "button"; importButton.className = "secondary"; importButton.textContent = "Import bookings";
-    importButton.addEventListener("click", () => openImport(tenant));
-    name.appendChild(importButton);
+    name.className = "salon-name deletion";
+    if (tenant.deletion) {
+      row.className = "deleted";
+    } else {
+      const importButton = document.createElement("button");
+      importButton.type = "button"; importButton.className = "secondary"; importButton.textContent = "Import bookings";
+      importButton.addEventListener("click", () => openImport(tenant));
+      name.appendChild(importButton);
+    }
+    name.appendChild(deletionControls(tenant));
     const site = cell("");
     const url = siteUrl(tenant.subdomain);
     if (url) {
@@ -420,11 +496,84 @@ function renderTenants() {
     pill.className = "pill " + tenant.setup;
     pill.textContent = SETUP[tenant.setup] || tenant.setup;
     cell("").appendChild(pill);
-    row.appendChild(planCell(tenant));
-    row.appendChild(ownerCell(tenant));
+    if (tenant.deletion) {
+      // R660: a deleted salon takes nothing but a restore.
+      cell("—");
+      cell("—");
+    } else {
+      row.appendChild(planCell(tenant));
+      row.appendChild(ownerCell(tenant));
+    }
     return row;
   }));
   $("tenants-empty").hidden = tenants.length > 0;
+}
+
+// R660: a deleted salon says until when it can be restored; a live one can be deleted by typing its subdomain.
+function deletionControls(tenant) {
+  const box = document.createElement("div");
+  const note = document.createElement("small");
+  const row = document.createElement("div");
+  row.className = "row";
+  if (tenant.deletion) {
+    const pill = document.createElement("span");
+    pill.className = "pill deleted";
+    pill.textContent = "Deleted";
+    const by = tenant.deletion.requestedBy === "admin" ? "the admin" : "the owner";
+    note.textContent = "By " + by + " on " + new Date(tenant.deletion.requestedAt).toLocaleDateString()
+      + ". Offline; erased for good on " + new Date(tenant.deletion.eraseAt).toLocaleDateString() + " unless restored.";
+    const restore = document.createElement("button");
+    restore.type = "button"; restore.className = "secondary"; restore.textContent = "Restore";
+    let confirming = false;
+    restore.addEventListener("click", async () => {
+      if (!confirming) {
+        confirming = true;
+        restore.textContent = "Confirm: bring it back online";
+        note.textContent += " Logins work again; the owner adds a card again, since it was removed.";
+        return;
+      }
+      restore.disabled = true;
+      try {
+        await api("tenants/" + encodeURIComponent(tenant.id) + "/restore", { method: "POST" });
+        loadTenants();
+      } catch (error) {
+        if (error.status === 401) { signedOut(); return; }
+        restore.disabled = false;
+        alertError(error.message);
+      }
+    });
+    row.appendChild(restore);
+    box.append(pill, note, row);
+    return box;
+  }
+  const open = document.createElement("button");
+  open.type = "button"; open.className = "danger"; open.textContent = "Delete salon";
+  const typed = document.createElement("input");
+  typed.placeholder = tenant.subdomain; typed.autocomplete = "off"; typed.spellcheck = false; typed.hidden = true;
+  typed.setAttribute("aria-label", "Type " + tenant.subdomain + " to confirm");
+  const confirm = document.createElement("button");
+  confirm.type = "button"; confirm.className = "danger armed"; confirm.textContent = "Delete"; confirm.hidden = true; confirm.disabled = true;
+  note.hidden = true;
+  open.addEventListener("click", () => {
+    open.hidden = true; typed.hidden = false; confirm.hidden = false; note.hidden = false;
+    note.textContent = "Type " + tenant.subdomain + " to confirm. The booking site goes offline and every login stops working at once; the card is removed. Erased for good after 30 days unless restored.";
+    typed.focus();
+  });
+  typed.addEventListener("input", () => { confirm.disabled = typed.value.trim().toLowerCase() !== tenant.subdomain; });
+  confirm.addEventListener("click", async () => {
+    confirm.disabled = true;
+    try {
+      await api("tenants/" + encodeURIComponent(tenant.id) + "/delete", { method: "POST", body: JSON.stringify({ subdomain: typed.value }) });
+      loadTenants();
+    } catch (error) {
+      if (error.status === 401) { signedOut(); return; }
+      confirm.disabled = false;
+      alertError(error.message);
+    }
+  });
+  row.append(open, typed, confirm);
+  box.append(row, note);
+  return box;
 }
 
 // R430/R480: a salon's subscription, with free use and free time one click away.
@@ -683,7 +832,13 @@ function contactRow(request) {
   if (request.handledAt) row.className = "handled";
   const cell = (text) => { const td = document.createElement("td"); td.textContent = text; row.appendChild(td); return td; };
   const link = (href, text) => { const a = document.createElement("a"); a.href = href; a.textContent = text; return a; };
-  cell(new Date(request.createdAt).toLocaleString());
+  const received = cell(new Date(request.createdAt).toLocaleString());
+  // R690: sending the form accepted the Terms of Service and the DPA of this version
+  if (request.termsVersion) {
+    const terms = document.createElement("small");
+    terms.textContent = "Accepted terms of " + request.termsVersion;
+    received.appendChild(terms);
+  }
   cell(request.name);
   cell(request.business);
   cell("").appendChild(link("tel:" + request.phone.replace(/[^0-9+]/g, ""), request.phone));
@@ -936,9 +1091,10 @@ $("login-form").addEventListener("submit", async (event) => {
   show($("login-error"));
   $("login-submit").disabled = true;
   try {
-    const session = await api("login", { method: "POST", body: JSON.stringify({ email: $("login-email").value, password: $("login-password").value }) });
+    // R670: the password opens the second step, never a session by itself.
+    const next = await api("login", { method: "POST", body: JSON.stringify({ email: $("login-email").value, password: $("login-password").value }) });
     $("login-password").value = "";
-    signedIn(session);
+    showMfa(next);
   } catch (error) {
     show($("login-error"), error.message);
   } finally {
@@ -998,6 +1154,110 @@ $("close-created").addEventListener("click", () => {
   $("created").hidden = true;
   $("handoff").textContent = "";
   $("copy-handoff").textContent = "Copy";
+});
+
+// R670: the second step — set up on the first sign-in, a code from the app (or a recovery code) after that.
+let pendingSession = null;
+function showMfa(next) {
+  const enroll = next.mfa === "enroll";
+  $("login").hidden = true;
+  $("mfa").hidden = false;
+  $("mfa-enroll").hidden = !enroll;
+  $("mfa-verify-hint").hidden = enroll;
+  $("mfa-title").textContent = enroll ? "Set up two-step sign-in" : "Two-step sign-in";
+  $("mfa-submit").textContent = enroll ? "Turn on and sign in" : "Sign in";
+  $("mfa-code").inputMode = enroll ? "numeric" : "text";
+  if (enroll) {
+    $("mfa-qr").src = next.qrCode;
+    $("mfa-secret").textContent = next.secret.replace(/(.{4})/g, "$1 ").trim();
+  }
+  $("mfa-code").value = "";
+  show($("mfa-error"));
+  $("mfa-code").focus();
+}
+function backToLogin(message) {
+  $("mfa").hidden = true;
+  $("mfa-qr").removeAttribute("src");
+  $("login").hidden = false;
+  show($("login-error"), message);
+  $("login-password").focus();
+}
+$("mfa-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  show($("mfa-error"));
+  $("mfa-submit").disabled = true;
+  try {
+    const result = await api("login/mfa", { method: "POST", body: JSON.stringify({ code: $("mfa-code").value }) });
+    $("mfa-code").value = "";
+    $("mfa-qr").removeAttribute("src");
+    if (result.recoveryCodes) {
+      pendingSession = result.session;
+      $("mfa").hidden = true;
+      $("recovery-codes").textContent = result.recoveryCodes.join("\\n");
+      $("recovery").hidden = false;
+      return;
+    }
+    signedIn(result.session);
+    if (result.usedRecoveryCode) {
+      showNotice("You signed in with a recovery code; it won't work again. Recovery codes left: " + result.recoveryCodesLeft + "."
+        + (result.recoveryCodesLeft <= 3 ? " Make a new set under Security." : ""));
+    }
+  } catch (error) {
+    // The challenge is over (too many wrong codes, or it expired): back to the password.
+    if (error.status === 401 && /sign in again/i.test(error.message)) { backToLogin(error.message); return; }
+    show($("mfa-error"), error.message);
+    $("mfa-code").select();
+  } finally {
+    $("mfa-submit").disabled = false;
+  }
+});
+$("mfa-back").addEventListener("click", () => backToLogin());
+$("recovery-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("recovery-codes").textContent); $("recovery-copy").textContent = "Copied"; } catch {}
+});
+$("recovery-done").addEventListener("click", () => {
+  $("recovery-codes").textContent = "";
+  $("recovery-copy").textContent = "Copy";
+  if (pendingSession) signedIn(pendingSession);
+  pendingSession = null;
+});
+
+function showNotice(text) {
+  $("notice-text").textContent = text;
+  $("notice").hidden = false;
+}
+$("notice-close").addEventListener("click", () => { $("notice").hidden = true; });
+
+async function loadSecurity() {
+  try {
+    const status = await api("mfa");
+    $("security-status").textContent = "On since " + new Date(status.enrolledAt).toLocaleDateString()
+      + ". Signing in needs the password and a code from the authenticator app. Recovery codes left: " + status.recoveryCodesLeft + "."
+      + (status.recoveryCodesLeft <= 3 ? " Make a new set below." : "");
+  } catch (error) {
+    if (error.status === 401) { signedOut(); return; }
+    $("security-status").textContent = error.message;
+  }
+}
+$("security-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  show($("security-error"));
+  $("security-submit").disabled = true;
+  try {
+    const { recoveryCodes } = await api("mfa/recovery-codes", { method: "POST", body: JSON.stringify({ code: $("security-code").value }) });
+    $("security-code").value = "";
+    $("security-codes-list").textContent = recoveryCodes.join("\\n");
+    $("security-codes").hidden = false;
+    loadSecurity();
+  } catch (error) {
+    if (error.status === 401 && !/code/i.test(error.message)) { signedOut(); return; }
+    show($("security-error"), error.message);
+  } finally {
+    $("security-submit").disabled = false;
+  }
+});
+$("security-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("security-codes-list").textContent); $("security-copy").textContent = "Copied"; } catch {}
 });
 
 $("signout").addEventListener("click", async () => {

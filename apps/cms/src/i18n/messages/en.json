@@ -75,7 +75,9 @@
     "sessionExpired": "Your session expired. Please sign in again.",
     "forgot": "Forgot password?",
     "getApp": "Get the app",
-    "errorLocked": "Too many sign-in attempts. Wait a few minutes and try again."
+    "errorLocked": "Too many sign-in attempts. Wait a few minutes and try again.",
+    "errorDeleted": "This account was deleted. It will be erased for good on {date}. To get it back before then, write to {email}.",
+    "accountDeleted": "Your account was deleted. It will be erased for good on {date}. Changed your mind? Write to {email} before then."
   },
   "setPassword": {
     "artHeadline": "Welcome.",
@@ -263,7 +265,8 @@
     "afternoon": "Afternoon",
     "evening": "Evening",
     "anyoneAvailable": "Anyone available",
-    "errNobodyFree": "Nobody who does these services is free at that time. Choose a professional instead — you can still book over a clash."
+    "errNobodyFree": "Nobody who does these services is free at that time. Choose a professional instead — you can still book over a clash.",
+    "customerRemoved": "Customer details removed"
   },
   "professionals": {
     "title": "Professionals",
@@ -784,5 +787,26 @@
     "remindersTitle": "Reminder texts",
     "homeVisitsTitle": "Home visits",
     "homeVisitsHint": "For services done at the customer's address."
+  },
+  "account": {
+    "deleteTitle": "Delete account",
+    "deleteHint": "Deletes the whole business account: the booking site, bookings, services, team and settings.",
+    "deleteButton": "Delete account…",
+    "modalTitle": "Delete this account?",
+    "rightAway": "Right away:",
+    "offline": "Your booking site goes offline and customers can't book.",
+    "signedOut": "Everyone is signed out and no one can sign in.",
+    "billing": "The subscription is cancelled and the saved card is removed.",
+    "eraseNote": "On {date} everything is erased for good. Until then it can be restored: write to {email}.",
+    "upcoming": "Bookings still to come: {count}. Their customers won't be told — let them know yourself.",
+    "subdomainLabel": "Type {subdomain} to confirm",
+    "passwordLabel": "Your password",
+    "confirmButton": "Delete account",
+    "deleting": "Deleting…",
+    "errSubdomain": "That isn't this account's workspace name.",
+    "errPassword": "Wrong password.",
+    "errLocked": "Too many attempts. Wait a few minutes and try again.",
+    "errDelete": "The account couldn't be deleted. Try again.",
+    "noRefund": "The time you've paid for (until {date}) isn't refunded. To use it, cancel the subscription instead — it ends on that day."
   }
 }

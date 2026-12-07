@@ -51,6 +51,26 @@ describe("admin page", () => {
     expect(html).toContain('method: "DELETE"');
   });
 
+  // R670
+  it("asks for a code after the password, sets it up with a QR code, and has a security section", () => {
+    const html = renderAdminPage("n", config);
+    expect(html).toContain('id="mfa-form"');
+    expect(html).toContain('id="mfa-qr"');
+    expect(html).toContain('"login/mfa"');
+    expect(html).toContain('id="recovery-codes"');
+    expect(html).toContain('data-page="security"');
+    expect(html).toContain('"mfa/recovery-codes"');
+    // The QR code is a data: URL, which the policy must allow as an image.
+    expect(adminPageCsp("n")).toContain("img-src 'self' data:");
+  });
+
+  // R660
+  it("deletes a salon by its typed subdomain, and restores one", () => {
+    const html = renderAdminPage("n", config);
+    expect(html).toContain('"/delete"');
+    expect(html).toContain('"/restore"');
+  });
+
   it("uses no inline event handlers, which the policy would block", () => {
     expect(renderAdminPage("n", config)).not.toMatch(/\son[a-z]+=/);
   });

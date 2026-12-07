@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "crypto";
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
@@ -21,6 +21,7 @@ import { cmsBaseUrl } from "../common/cms-url.js";
 import { RateLimitService } from "../rate-limit/rate-limit.service.js";
 import { tooManyRequests } from "../rate-limit/rate-limit.guard.js";
 import { MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH } from "../booking/booking-rules.js";
+import { serializeEraseAt } from "../common/serializers.js";
 
 const INVALID_LOGIN = "Invalid business, email, or password";
 
@@ -108,6 +109,8 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_LOGIN);
     }
     await this.limits.reset(failuresKey);
+    // R660: only someone who knows the password learns the account was deleted.
+    await this.assertAccountLive(user.tenantId);
 
     await this.prisma.forTenant((tx) =>
       tx.tenantUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
@@ -136,6 +139,7 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException("Invalid or expired invite link");
     }
+    await this.assertAccountLive(tenantId);
 
     const updated = await this.prisma.forTenant(async (tx) =>
       tx.tenantUser.update({
@@ -172,8 +176,9 @@ export class AuthService {
     const found = await this.prisma.forTenant(async (tx) => {
       const user = await tx.tenantUser.findFirst({ where: { tenantId, email: normalizedEmail, isActive: true } });
       // The salon's name goes in the email, so the user knows which login it's for.
-      const tenant = user ? await tx.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }) : null;
-      return user && tenant ? { user, salonName: tenant.name } : null;
+      const tenant = user ? await tx.tenant.findUnique({ where: { id: tenantId }, select: { name: true, deletionRequestedAt: true } }) : null;
+      // R660: a deleted account sends no reset link (and the answer stays the same).
+      return user && tenant && !tenant.deletionRequestedAt ? { user, salonName: tenant.name } : null;
     });
     if (!found) return;
     const { user, salonName } = found;
@@ -218,6 +223,7 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException("Invalid or expired reset link");
     }
+    await this.assertAccountLive(tenantId);
 
     const updated = await this.prisma.forTenant(async (tx) =>
       tx.tenantUser.update({
@@ -270,6 +276,19 @@ export class AuthService {
       );
     }
     return true;
+  }
+
+  /**
+   * R660: a deleted account lets no one in — the answer says so, with the day
+   * it will be erased, so the owner knows to ask for it back in time.
+   */
+  private async assertAccountLive(tenantId: string): Promise<void> {
+    const tenant = await this.prisma.forTenant((tx) =>
+      tx.tenant.findUnique({ where: { id: tenantId }, select: { deletionRequestedAt: true } }),
+    );
+    if (tenant?.deletionRequestedAt) {
+      throw new ForbiddenException({ code: "account_deleted", message: "This account was deleted", ...serializeEraseAt(tenant.deletionRequestedAt) });
+    }
   }
 
   private async resolveTenant(subdomain: unknown): Promise<string | null> {

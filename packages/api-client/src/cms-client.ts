@@ -1,4 +1,7 @@
 import type {
+  AccountDeletionPreview,
+  AccountDeletionResponse,
+  DeleteAccountRequest,
   CmsLang,
   AppointmentSummary,
   AvailabilitySlot,
@@ -258,6 +261,16 @@ export class CmsApiClient {
   }
 
   /** R470: forgets the saved card; the overview comes back without it. */
+  /** R660: what deleting the account would leave behind (bookings still to come). */
+  getAccountDeletionPreview() {
+    return this.http.get<AccountDeletionPreview>("/cms/account/deletion");
+  }
+
+  /** R660: deletes the business account. Every session ends, this one included. */
+  deleteAccount(payload: DeleteAccountRequest) {
+    return this.http.post<AccountDeletionResponse>("/cms/account/deletion", payload);
+  }
+
   removeSubscriptionCard() {
     return this.http.delete<SubscriptionOverview>("/cms/subscription/card");
   }

@@ -255,3 +255,46 @@ describe("logout", () => {
     expect(tx.tenantUser.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { sessionVersion: { increment: 1 } } });
   });
 });
+
+// R660: a deleted account lets no one in
+describe("a deleted account", () => {
+  const deleted = (setupResult: ReturnType<typeof setup>) =>
+    setupResult.tx.tenant.findUnique.mockResolvedValue({ name: "Salon", deletionRequestedAt: new Date("2026-12-07T10:00:00Z") });
+
+  it("tells someone with the right password that it was deleted, and when it will be erased — and signs no one in", async () => {
+    const context = setup();
+    deleted(context);
+
+    const error = await context.service.login(login).catch((caught: unknown) => caught);
+
+    expect((error as HttpException).getStatus()).toBe(403);
+    expect((error as HttpException).getResponse()).toMatchObject({ code: "account_deleted", eraseAt: "2027-01-06T10:00:00.000Z" });
+    expect(context.jwt.signAsync).not.toHaveBeenCalled();
+  });
+
+  it("still answers a wrong password as a wrong password (nothing about the account)", async () => {
+    const context = setup();
+    deleted(context);
+
+    await expect(context.service.login({ ...login, password: "nope" })).rejects.toThrow(UnauthorizedException);
+  });
+
+  it("sends no password-reset email", async () => {
+    const context = setup();
+    deleted(context);
+
+    await context.service.forgotPassword({ subdomain: "demo", email: "owner@demo.local" });
+
+    expect(context.mail.send).not.toHaveBeenCalled();
+  });
+
+  it("takes no reset link: the password stays as it was", async () => {
+    const context = setup();
+    deleted(context);
+
+    await expect(
+      context.service.resetPassword({ tenantId: TENANT_ID, token: "t", password: "a new password 1" }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(context.tx.tenantUser.update).not.toHaveBeenCalled();
+  });
+});

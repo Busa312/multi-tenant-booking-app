@@ -2,7 +2,7 @@ import type { ImageMetadata } from "astro";
 import type { Locale } from "../i18n";
 
 // Real screenshots of the product (src/assets/screens), taken from the seed's
-// showcase business (Aura Beauty Studio) by scripts/capture-screens.mjs. The CMS is shot in light and
+// showcase business (Beauty Salon) by scripts/capture-screens.mjs. The CMS is shot in light and
 // dark (it follows the OS, so the page does too); the booking site has one
 // look per business, so it has no dark shot.
 const files = import.meta.glob<{ default: ImageMetadata }>("../assets/screens/*.png", { eager: true });
