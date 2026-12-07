@@ -3,6 +3,7 @@ import type { Tenant, TenantColors } from "@booking/shared-types";
 import { DEFAULT_TENANT_COLORS, isValidColor, meetsWcagAA } from "@booking/shared-types";
 import { ApiError } from "@booking/api-client";
 import { cachedApi } from "../lib/cache.js";
+import { useBackToSetup } from "../lib/useBackToSetup.js";
 import { publicSiteUrl } from "../lib/publicSiteUrl.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { ConfirmModal, type ConfirmRequest } from "../components/ConfirmModal.js";
@@ -37,6 +38,7 @@ export function BrandingSettingsPage() {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [previewReady, setPreviewReady] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const backToSetup = useBackToSetup();
 
   useEffect(() => {
     cachedApi.getTenant().then((tn) => {
@@ -101,6 +103,7 @@ export function BrandingSettingsPage() {
     setSaving(true);
     try {
       const updated = await cachedApi.updateTenantColors(colors);
+      if (backToSetup()) return;
       setTenant(updated);
       setSavedAt(Date.now());
     } catch (err) {

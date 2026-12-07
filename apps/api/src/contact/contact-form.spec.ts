@@ -1,13 +1,13 @@
 import { parseContactForm, resultUrl } from "./contact-form.js";
 
-const FORM = { name: "Nino", business: "Vake Nails", phone: "+995 599 12 34 56", locale: "ru" };
+const FORM = { name: "Nino", business: "Vake Nails", phone: "+995 599 12 34 56", email: "nino@example.com", locale: "ru" };
 
 // R580
 describe("parseContactForm", () => {
-  it("keeps a filled-in form, trimmed, with empty optional fields as null", () => {
-    expect(parseContactForm({ ...FORM, name: "  Nino ", email: "", message: " " })).toEqual({
+  it("keeps a filled-in form, trimmed, with an empty message as null", () => {
+    expect(parseContactForm({ ...FORM, name: "  Nino ", email: " nino@example.com ", message: " " })).toEqual({
       kind: "valid",
-      data: { name: "Nino", business: "Vake Nails", phone: "+995 599 12 34 56", email: null, message: null, locale: "ru", termsVersion: null },
+      data: { name: "Nino", business: "Vake Nails", phone: "+995 599 12 34 56", email: "nino@example.com", message: null, locale: "ru", termsVersion: null },
     });
   });
 
@@ -33,6 +33,9 @@ describe("parseContactForm", () => {
       { ...FORM, business: " " },
       { ...FORM, phone: "call me" },
       { ...FORM, email: "nino-at-example" },
+      // R580: the email is required — the reply and the owner's account go to it
+      { ...FORM, email: "" },
+      { ...FORM, email: undefined },
       { ...FORM, message: "x".repeat(2001) },
       { ...FORM, name: "x".repeat(101) },
       null,

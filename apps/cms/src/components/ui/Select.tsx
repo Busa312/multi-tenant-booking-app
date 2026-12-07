@@ -39,6 +39,10 @@ const TYPEAHEAD_RESET_MS = 500;
  * trigger throughout and the active option is tracked via
  * `aria-activedescendant` rather than moving DOM focus into the list.
  *
+ * The open list is as wide as its longest option but no wider than the
+ * control (or 16rem, for a small one), and long options wrap — so it never
+ * pushes a dialog wider than the screen.
+ *
  * The list is absolutely positioned within the component, so an ancestor with
  * `overflow: hidden` clips it — the one native behavior not reproduced here,
  * since that would need a portal/floating layer.
@@ -211,7 +215,7 @@ export function Select({
 
       {/* Rendered even while closed so `aria-controls` always resolves. */}
       <ul
-        className="absolute top-full right-0 left-0 z-40 mt-1 max-h-64 min-w-max overflow-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+        className="absolute top-full left-0 z-40 mt-1 max-h-64 w-max max-w-[max(100%,16rem)] min-w-full overflow-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
         id={listboxId} role="listbox" ref={listRef} hidden={!open}>
         {options.map((option, index) => (
           <li
@@ -228,7 +232,7 @@ export function Select({
             onMouseEnter={() => setActiveIndex(index)}
             onClick={() => commit(index)}
           >
-            <span className="truncate">{option.label}</span>
+            <span className="min-w-0 break-words">{option.label}</span>
             {option.value === value && <Icon name="check" size={18} />}
           </li>
         ))}

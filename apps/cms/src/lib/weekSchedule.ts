@@ -63,7 +63,7 @@ export function draftFromHours(hours: readonly BusinessHours[], professionalId: 
  *
  * Times are zero-padded "HH:MM", so lexicographic comparison is chronological —
  * the same assumption `ScheduleDayRow` has always made. An empty string is a
- * half-finished `<input type="time">`, which must block the save rather than
+ * half-finished time field, which must block the save rather than
  * being sent as a window starting at midnight.
  */
 export function isValidWindow(day: DayHours): boolean {

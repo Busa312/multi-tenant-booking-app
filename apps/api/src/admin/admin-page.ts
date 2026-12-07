@@ -832,7 +832,7 @@ function contactRow(request) {
   if (request.handledAt) row.className = "handled";
   const cell = (text) => { const td = document.createElement("td"); td.textContent = text; row.appendChild(td); return td; };
   const link = (href, text) => { const a = document.createElement("a"); a.href = href; a.textContent = text; return a; };
-  const received = cell(new Date(request.createdAt).toLocaleString());
+  const received = cell(new Date(request.createdAt).toLocaleString(undefined, { hourCycle: "h23" }));
   // R690: sending the form accepted the Terms of Service and the DPA of this version
   if (request.termsVersion) {
     const terms = document.createElement("small");

@@ -11,6 +11,7 @@ import { AppShell } from "../components/AppShell.js";
 import { Modal } from "../components/Modal.js";
 import { EditServiceModal } from "../components/EditServiceModal.js";
 import { EditCategoryModal } from "../components/EditCategoryModal.js";
+import { AddToCategoryModal } from "../components/AddToCategoryModal.js";
 import { ServiceCategorySection } from "../components/ServiceCategorySection.js";
 import { CardSkeleton } from "../components/CardSkeleton.js";
 import { type ActionMenuItem, Alert, Button } from "../components/ui/index.js";
@@ -41,6 +42,8 @@ export function ServicesPage() {
   // R510: the category a new service starts in (the section its "Add" was pressed in)
   const [newServiceCategory, setNewServiceCategory] = useState<string | null>(null);
   const [categoryTarget, setCategoryTarget] = useState<ServiceCategory | "new" | null>(null);
+  // R510: the category whose "Add" was pressed — a new service, or one moved in
+  const [addingTo, setAddingTo] = useState<ServiceCategory | null>(null);
   // A reorder is on its way: the arrows wait for it rather than racing it.
   const [reordering, setReordering] = useState(false);
   const [unbookableWarning, setUnbookableWarning] = useState<string | null>(null);
@@ -156,6 +159,15 @@ export function ServicesPage() {
     setEditTarget("new");
   }
 
+  /** The services that could move into `category`: everything that's elsewhere. */
+  const movableInto = (category: ServiceCategory) => data?.services.filter((service) => service.categoryId !== category.id) ?? [];
+
+  /** R510: with nothing elsewhere to move, "Add" goes straight to a new service. */
+  function addToCategory(category: ServiceCategory) {
+    if (movableInto(category).length === 0) addService(category.id);
+    else setAddingTo(category);
+  }
+
   /** R510: one place up or down in its category. */
   async function moveService(group: ServiceGroup<ServiceSummary>, index: number, direction: -1 | 1) {
     setListError(null);
@@ -209,16 +221,20 @@ export function ServicesPage() {
   return (
     <AppShell title={t("services.title")} subtitle={t("services.subtitle")}>
       <div>
-        <div className="mb-5 flex flex-wrap items-center justify-end gap-3">
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          {/* R510: the order here is the booking site's order */}
+          <p className="min-w-0 flex-[1_1_16rem] text-sm text-base-content/70">{t("services.orderHint")}</p>
+          <div className="ml-auto flex flex-wrap justify-end gap-3">
           {/* Disabled until the roster and locale list are in — the form can't
               be rendered without them. */}
           {/* R510 */}
-          <Button className="ml-auto" variant="secondary" icon="add" disabled={!data} onClick={() => setCategoryTarget("new")}>
+          <Button variant="secondary" icon="add" disabled={!data} onClick={() => setCategoryTarget("new")}>
             {t("services.addCategory")}
           </Button>
           <Button icon="add" disabled={!data} onClick={() => addService(null)}>
             {t("services.add")}
           </Button>
+          </div>
         </div>
 
         {listError && <Alert>{listError}</Alert>}
@@ -252,7 +268,7 @@ export function ServicesPage() {
                 professionalNames={professionalNames}
                 serviceActions={rowActions}
                 onEditService={setEditTarget}
-                onAddToCategory={category ? () => addService(category.id) : undefined}
+                onAddToCategory={category ? () => addToCategory(category) : undefined}
                 onMoveService={(serviceIndex, direction) => void moveService(group, serviceIndex, direction)}
                 busy={reordering}
               />
@@ -270,6 +286,23 @@ export function ServicesPage() {
           defaultCategoryId={newServiceCategory}
           onClose={() => setEditTarget(null)}
           onSaved={handleSaved}
+        />
+      )}
+
+      {addingTo && data && (
+        <AddToCategoryModal
+          category={addingTo}
+          categories={data.categories}
+          movable={movableInto(addingTo)}
+          onNew={() => {
+            setAddingTo(null);
+            addService(addingTo.id);
+          }}
+          onClose={() => setAddingTo(null)}
+          onMoved={() => {
+            setAddingTo(null);
+            void load();
+          }}
         />
       )}
 

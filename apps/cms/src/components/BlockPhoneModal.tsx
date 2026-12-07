@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "@booking/api-client";
 import { cachedApi } from "../lib/cache.js";
+import { GEORGIA_CODE, withGeorgiaCode } from "../lib/formatPhone.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { Modal } from "./Modal.js";
-import { Alert, Button, Field, TextInput } from "./ui/index.js";
+import { Alert, Button, Field, InputGroup, TextInput } from "./ui/index.js";
 
 interface BlockPhoneModalProps {
   onClose: () => void;
@@ -27,7 +28,7 @@ export function BlockPhoneModal({ onClose, onBlocked }: BlockPhoneModalProps) {
     setError(null);
     setSaving(true);
     try {
-      await cachedApi.blockPhone({ phoneNumber, reason: reason.trim() || undefined });
+      await cachedApi.blockPhone({ phoneNumber: withGeorgiaCode(phoneNumber) ?? "", reason: reason.trim() || undefined });
       onBlocked();
     } catch (err) {
       setError(
@@ -61,12 +62,14 @@ export function BlockPhoneModal({ onClose, onBlocked }: BlockPhoneModalProps) {
     >
       <form id="block-phone-form" onSubmit={handleSubmit} noValidate>
         <Field label={t("blocked.numberLabel")} htmlFor="block-phone-number" hint={t("blocked.numberHint")}>
-          <TextInput
+          {/* The country code is fixed; another country's number typed with its own "+…" is kept as typed */}
+          <InputGroup
             id="block-phone-number"
             type="tel"
+            leading={GEORGIA_CODE}
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
-            placeholder="+995 555 00 00 00"
+            placeholder="555 00 00 00"
             required
           />
         </Field>

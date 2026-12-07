@@ -3,6 +3,7 @@ import { offeredAt } from "@booking/shared-types";
 import type { BookingConflict, NoShowHistory, LocationSummary, ProfessionalSummary, ServiceSummary, VisitPlace } from "@booking/shared-types";
 import { ApiError } from "@booking/api-client";
 import { cachedApi } from "../lib/cache.js";
+import { GEORGIA_CODE, withGeorgiaCode } from "../lib/formatPhone.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { useLocalizedName } from "../lib/useLocalizedName.js";
 import { conflictsFromError, noShowHistoryFromError } from "../lib/bookingConflicts.js";
@@ -13,7 +14,7 @@ import { SlotPicker } from "./SlotPicker.js";
 import { BookingServiceRows } from "./BookingServiceRows.js";
 import { BookingConflictNotice } from "./BookingConflictNotice.js";
 import { HomeAddressFields, type HomeAddress } from "./HomeAddressFields.js";
-import { Alert, Button, FormHeading, Field, Icon, Select, TextInput, Textarea } from "./ui/index.js";
+import { Alert, Button, FormHeading, Field, Icon, InputGroup, Select, TextInput, Textarea } from "./ui/index.js";
 
 /** The professional value meaning "anyone available" — the API's own word for it. */
 const ANY_PROFESSIONAL = "any";
@@ -193,7 +194,7 @@ export function CreateBookingModal({
         date,
         time,
         userName: userName.trim(),
-        phoneNumber: phoneNumber.trim(),
+        phoneNumber: withGeorgiaCode(phoneNumber) ?? "",
         notes: notes.trim() || undefined,
         // R60: only ever true on the second attempt
 
@@ -343,15 +344,17 @@ export function CreateBookingModal({
             />
           </Field>
           {/* R270: no email — a phone is all a booking needs */}
+          {/* The country code is fixed; a foreign number typed with its own "+…" is kept as typed */}
           <Field label={t("bookings.phoneLabel")} htmlFor="booking-phone" error={required("booking-phone")}>
-            <TextInput
+            <InputGroup
               id="booking-phone"
               className={isMissing("booking-phone") ? "input-error" : undefined}
               aria-invalid={isMissing("booking-phone") || undefined}
               type="tel"
+              leading={GEORGIA_CODE}
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
-              placeholder="+995 555 00 00 00"
+              placeholder="555 00 00 00"
               required
             />
           </Field>

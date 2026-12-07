@@ -3,7 +3,7 @@ import type { MailService } from "../notifications/mail.service.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import { ContactService, notifyAddresses } from "./contact.service.js";
 
-const FORM = { name: "Nino", business: "Vake Nails", phone: "599123456", locale: "en" };
+const FORM = { name: "Nino", business: "Vake Nails", phone: "599123456", email: "nino@example.com", locale: "en" };
 
 function setup(env: Record<string, string> = {}) {
   const rows: Record<string, unknown>[] = [];
@@ -27,7 +27,7 @@ describe("ContactService", () => {
 
     await expect(service.submit(FORM)).resolves.toEqual({ locale: "en", result: "thanks" });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ name: "Nino", business: "Vake Nails", phone: "599123456", locale: "en" });
+    expect(rows[0]).toMatchObject({ name: "Nino", business: "Vake Nails", phone: "599123456", email: "nino@example.com", locale: "en" });
   });
 
   it("thanks a bot too, but keeps nothing and emails nobody", async () => {

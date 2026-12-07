@@ -4,7 +4,7 @@ import { cachedApi } from "../lib/cache.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { cx } from "../lib/cx.js";
 import { formatTimeLabel, tenantTimeString } from "../lib/tenantTime.js";
-import { GroupLabel, Field, TextInput } from "./ui/index.js";
+import { GroupLabel, Field, TimeInput } from "./ui/index.js";
 
 interface SlotPickerProps {
   /** Empty until picked — slots can't be computed without these and a date. */
@@ -153,13 +153,12 @@ export function SlotPicker({
         className="max-w-44"
         error={invalid ? t("bookings.fieldRequired") : undefined}
       >
-        <TextInput
+        <TimeInput
           id="booking-time"
-          type="time"
-          className={invalid ? "input-error" : undefined}
+          className={invalid ? "input-error w-full" : "w-full"}
           aria-invalid={invalid || undefined}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={onChange}
           required
         />
       </Field>
