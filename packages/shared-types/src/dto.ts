@@ -484,6 +484,15 @@ export interface InviteProfessionalRequest {
   email: string;
 }
 
+/**
+ * R320: the owner turns a professional's CMS login off (every session of it
+ * ends at once, and it can't sign in) or back on. The professional record —
+ * their calendar and bookings — is unaffected.
+ */
+export interface SetProfessionalLoginRequest {
+  active: boolean;
+}
+
 export interface InviteProfessionalResponse {
   tenantId: string;
   tenantUserId: string;

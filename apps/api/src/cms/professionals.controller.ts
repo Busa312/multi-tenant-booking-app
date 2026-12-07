@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
@@ -19,6 +20,7 @@ import type {
   InviteProfessionalRequest,
   InviteProfessionalResponse,
   ProfessionalSummary,
+  SetProfessionalLoginRequest,
   UpcomingAppointmentCountResponse,
   UpdateProfessionalRequest,
 } from "@booking/shared-types";
@@ -34,6 +36,7 @@ import { enabledLocalesOf, validateLocalizedText } from "../common/i18n-validati
 import {
   CreateProfessionalRequestDto,
   InviteProfessionalRequestDto,
+  SetProfessionalLoginRequestDto,
   ProfessionalSummaryDto,
   UpdateProfessionalRequestDto,
 } from "../common/dto.js";
@@ -200,6 +203,33 @@ export class ProfessionalsController {
       }),
     );
     return { count };
+  }
+
+  // R320: the owner turns a professional's login off — every session of it
+  // ends at once (its session version moves on) and it can't sign in — or back
+  // on. The professional, their calendar and their bookings are untouched.
+  @Patch(":id/login")
+  @Roles("owner")
+  @ApiParam({ name: "id" })
+  @ApiBody({ type: SetProfessionalLoginRequestDto })
+  @ApiOkResponse({ type: ProfessionalSummaryDto })
+  async setLogin(@Param("id") id: string, @Body() body: SetProfessionalLoginRequest): Promise<ProfessionalSummary> {
+    if (typeof body?.active !== "boolean") throw new BadRequestException("active must be true or false");
+    const { tenantId } = this.tenantContext.current;
+    const professional = await this.prisma.forTenant(async (tx) => {
+      const login = await tx.tenantUser.findFirst({ where: { tenantId, professionalId: id, role: "professional" } });
+      if (!login) throw new NotFoundException("This professional has no CMS login");
+      if (login.isActive !== body.active) {
+        await tx.tenantUser.update({
+          where: { id: login.id },
+          data: body.active ? { isActive: true } : { isActive: false, sessionVersion: { increment: 1 } },
+        });
+        // R620: a login that's off gets no booking alerts on its devices.
+        if (!body.active) await tx.pushSubscription.deleteMany({ where: { tenantId, tenantUserId: login.id } });
+      }
+      return tx.professional.findUniqueOrThrow({ where: { id, tenantId }, include: PROFESSIONAL_SUMMARY_INCLUDE });
+    });
+    return toSummary(professional);
   }
 
   // R50: creates the TenantUser (role "professional") with a hashed

@@ -38,6 +38,16 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
   const nameOf = useLocalizedName();
   const pager = usePagination(appointments, PAGE_SIZE, listKey);
 
+  // Nothing booked: the message alone, as wide as the screen. Inside the
+  // 680 px table it would be centred off a phone's edge.
+  if (appointments.length === 0) {
+    return (
+      <Table>
+        <TableEmpty>{t("bookings.empty")}</TableEmpty>
+      </Table>
+    );
+  }
+
   return (
     <div className="overflow-x-auto">
       <Table className="min-w-[680px]">
@@ -89,7 +99,6 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
             </div>
           </TableRow>
         ))}
-        {appointments.length === 0 && <TableEmpty>{t("bookings.empty")}</TableEmpty>}
       </Table>
       <Pagination {...pager} />
     </div>

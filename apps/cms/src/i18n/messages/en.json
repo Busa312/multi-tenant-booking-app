@@ -315,7 +315,12 @@
     "inviteSuccess": "Invite created. Send this link to {email} — it expires {date}.",
     "locationLabel": "Location",
     "locationAny": "Works at every location",
-    "statusCanSignIn": "Can sign in"
+    "statusCanSignIn": "Can sign in",
+    "loginOff": "Turn off sign-in",
+    "loginOn": "Turn sign-in back on",
+    "statusLoginOff": "Sign-in off",
+    "confirmLoginOff": "{name} is signed out everywhere and can't sign in to the CMS until you turn it back on. Their calendar and bookings stay as they are.",
+    "errLogin": "Could not change this sign-in"
   },
   "services": {
     "title": "Services",

@@ -27,7 +27,7 @@ const others = legalDocKeys.filter((key) => key !== doc);
   <SiteHeader locale={locale} t={t} path={path} />
   <main class="px-4 py-16 sm:px-6 md:py-24">
     <article class="mx-auto w-full max-w-3xl">
-      <h1 class="text-4xl font-semibold leading-(--heading-leading) tracking-tight text-balance md:text-5xl">{fillLegal(page.title, locale)}</h1>
+      <h1 class="text-3xl font-semibold leading-(--heading-leading) tracking-tight text-balance hyphens-auto break-words sm:text-4xl md:text-5xl">{fillLegal(page.title, locale)}</h1>
       <p class="mt-4 text-sm text-base-content/60">{legal.updated.replace("{date}", legal.date)}</p>
       <div class="mt-8 space-y-4 text-lg leading-relaxed text-base-content/80">
         {page.intro.map((text) => <p><LegalText text={text} locale={locale} /></p>)}
@@ -36,7 +36,7 @@ const others = legalDocKeys.filter((key) => key !== doc);
       {
         page.sections.map((section) => (
           <section class="mt-12">
-            <h2 class="text-2xl font-semibold tracking-tight">{fillLegal(section.heading, locale)}</h2>
+            <h2 class="text-2xl font-semibold tracking-tight hyphens-auto break-words">{fillLegal(section.heading, locale)}</h2>
             <div class="mt-4 space-y-4 leading-relaxed text-base-content/80">
               {section.paragraphs?.map((text) => <p><LegalText text={text} locale={locale} /></p>)}
               {section.bullets && (

@@ -273,7 +273,10 @@ export function BookingsPage() {
     <AppShell title={t("bookings.title")} subtitle={subtitle()}>
       <div>
         <div className="mb-4 flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5">
+          {/* Wraps on a phone: Russian's longer "Today" doesn't fit beside the date */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
+            {/* The arrows stay with the date; the weekday and Today wrap below on a phone */}
+            <div className="flex items-center gap-1.5">
             <Button
               iconOnly
               size="sm"
@@ -300,6 +303,7 @@ export function BookingsPage() {
               disabled={!date}
               onClick={() => step(1)}
             />
+            </div>
             {/* The field's 03/12/2026 can read as March 12: the weekday settles it */}
             {date && <span className="ml-1 text-sm font-semibold whitespace-nowrap">{formatWeekdayName(date, lang)}</span>}
             <Button

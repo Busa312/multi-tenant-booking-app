@@ -1,4 +1,5 @@
 import type {
+  SetProfessionalLoginRequest,
   AccountDeletionPreview,
   AccountDeletionResponse,
   DeleteAccountRequest,
@@ -206,6 +207,11 @@ export class CmsApiClient {
 
   inviteProfessional(id: string, payload: InviteProfessionalRequest) {
     return this.http.post<InviteProfessionalResponse>(`/cms/professionals/${id}/invite`, payload);
+  }
+
+  /** R320: turns a professional's CMS login off (its sessions end) or back on. */
+  setProfessionalLogin(id: string, payload: SetProfessionalLoginRequest) {
+    return this.http.patch<ProfessionalSummary>(`/cms/professionals/${id}/login`, payload);
   }
 
   listBusinessHours() {

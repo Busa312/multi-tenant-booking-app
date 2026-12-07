@@ -331,6 +331,10 @@ export class OnboardingStepDto {
   @ApiProperty({ description: "The owner skipped it for now" }) skipped!: boolean;
 }
 
+export class SetProfessionalLoginRequestDto {
+  @ApiProperty({ description: "R320: false turns the login off and ends its sessions; true turns it back on" }) active!: boolean;
+}
+
 export class OnboardingStatusDto {
   @ApiProperty({ type: [OnboardingStepDto], description: "R420: every step, in order" }) steps!: OnboardingStepDto[];
   @ApiProperty({ description: "Finished, or hidden by the owner" }) dismissed!: boolean;

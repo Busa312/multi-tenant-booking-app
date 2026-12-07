@@ -1,4 +1,5 @@
 import type {
+  SetProfessionalLoginRequest,
   CmsLang,
   AppointmentSummary,
   CmsAppointmentListQuery,
@@ -229,6 +230,9 @@ export const cachedApi = {
   deleteProfessional: (id: string) => mutating(cmsApiClient.deleteProfessional(id), PROFESSIONAL_DELETE),
   inviteProfessional: (id: string, payload: InviteProfessionalRequest) =>
     mutating(cmsApiClient.inviteProfessional(id, payload), ["professionals"]),
+  // R320
+  setProfessionalLogin: (id: string, payload: SetProfessionalLoginRequest) =>
+    mutating(cmsApiClient.setProfessionalLogin(id, payload), ["professionals"]),
   upsertBusinessHours: (payload: UpsertBusinessHoursRequest) =>
     mutating(cmsApiClient.upsertBusinessHours(payload), ["business-hours"]),
   deleteBusinessHours: (id: string) => mutating(cmsApiClient.deleteBusinessHours(id), ["business-hours"]),
