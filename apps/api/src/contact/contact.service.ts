@@ -22,6 +22,7 @@ const toAdmin = (row: ContactRow): AdminContactRequest => ({
   locale: row.locale,
   createdAt: row.createdAt.toISOString(),
   handledAt: row.handledAt?.toISOString() ?? null,
+  termsVersion: row.termsVersion,
 });
 
 /**

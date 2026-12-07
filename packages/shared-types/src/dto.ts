@@ -484,6 +484,15 @@ export interface InviteProfessionalRequest {
   email: string;
 }
 
+/**
+ * R320: the owner turns a professional's CMS login off (every session of it
+ * ends at once, and it can't sign in) or back on. The professional record —
+ * their calendar and bookings — is unaffected.
+ */
+export interface SetProfessionalLoginRequest {
+  active: boolean;
+}
+
 export interface InviteProfessionalResponse {
   tenantId: string;
   tenantUserId: string;
@@ -624,6 +633,51 @@ export interface AdminSession {
   expiresAt: string;
 }
 
+/**
+ * R670: a right password is only the first step. "verify": a code from the
+ * authenticator app (or a recovery code) comes next. "enroll": two-step
+ * sign-in isn't set up yet — scan this, then type a code to turn it on.
+ */
+export type AdminLoginResponse =
+  | { mfa: "verify" }
+  | {
+      mfa: "enroll";
+      /** For typing into the app by hand (base32). */
+      secret: string;
+      otpauthUrl: string;
+      /** The otpauthUrl as a QR code: a data: URL of an SVG. */
+      qrCode: string;
+    };
+
+/** R670: the second step — a 6-digit code from the app, or a recovery code. */
+export interface AdminMfaRequest {
+  code: string;
+}
+
+export interface AdminMfaResponse {
+  session: AdminSession;
+  /** Only when two-step sign-in was just set up: shown once, never again. */
+  recoveryCodes?: string[];
+  /** Recovery codes not yet used. */
+  recoveryCodesLeft: number;
+  /** Signed in with a recovery code rather than the app. */
+  usedRecoveryCode: boolean;
+}
+
+export interface AdminMfaStatus {
+  enrolledAt: string;
+  recoveryCodesLeft: number;
+}
+
+/** R670: a new set of recovery codes needs a current code from the app. */
+export interface AdminRecoveryCodesRequest {
+  code: string;
+}
+
+export interface AdminRecoveryCodesResponse {
+  recoveryCodes: string[];
+}
+
 export interface AdminTenantSummary {
   id: string;
   name: string;
@@ -632,6 +686,11 @@ export interface AdminTenantSummary {
   createdAt: string;
   /** R420: how far the owner got with the guided setup. */
   setup: "in_progress" | "hidden" | "finished";
+  /**
+   * R660: the account was deleted — offline, restorable until `eraseAt`, when
+   * it is erased for good. null = a live salon.
+   */
+  deletion: { requestedAt: string; requestedBy: AccountDeletionRequester; eraseAt: string } | null;
   /** R480: the salon's subscription. */
   subscription: {
     status: SubscriptionStatus;
@@ -646,6 +705,36 @@ export interface AdminTenantSummary {
     /** R500: texts sent this calendar month (salon's clock) — the platform's cost; no salon has a limit. */
     smsThisMonth: number;
   };
+}
+
+/** R660: who deleted a business account. */
+export type AccountDeletionRequester = "owner" | "admin";
+
+/** R660: what the owner is told before deleting the account. */
+export interface AccountDeletionPreview {
+  /** Bookings still to come (not cancelled): their customers aren't told. */
+  upcomingBookings: number;
+  /** Days until the account is erased for good. */
+  eraseAfterDays: number;
+}
+
+/**
+ * R660: the owner deletes the business account. The subdomain is typed again
+ * (so the right account goes) and the owner's password proves it's them.
+ */
+export interface DeleteAccountRequest {
+  subdomain: string;
+  password: string;
+}
+
+export interface AccountDeletionResponse {
+  /** When the account will be erased for good, unless restored first (ISO). */
+  eraseAt: string;
+}
+
+/** R660: the platform admin deletes a salon, typing its subdomain again. */
+export interface AdminDeleteTenantRequest {
+  subdomain: string;
 }
 
 /** R560: the plans an owner can choose now, in page order — read by the marketing site when it builds. */
@@ -678,6 +767,8 @@ export interface AdminContactRequest {
   createdAt: string;
   /** null = still open. */
   handledAt: string | null;
+  /** R690: the Terms of Service and DPA version (YYYY-MM-DD) accepted by sending the form; null = before R690. */
+  termsVersion: string | null;
 }
 
 export interface AdminUpdateContactRequest {

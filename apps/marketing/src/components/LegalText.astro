@@ -1,0 +1,37 @@
+---
+// R690: one paragraph or cell of a legal page: the words written once filled
+// in, [[key]] as a link to that legal page, {email} as a mail link.
+import type { Locale } from "../i18n";
+import { legalFor } from "../i18n/legal";
+import { legalDocKeys, type LegalDocKey } from "../i18n/legal/types";
+import { contactEmail, fillLegal, legalPath } from "../lib/legal";
+
+interface Props {
+  text: string;
+  locale: Locale;
+}
+
+const { text, locale } = Astro.props;
+const labels = legalFor(locale).labels;
+const isKey = (value: string): value is LegalDocKey => (legalDocKeys as readonly string[]).includes(value);
+const parts = fillLegal(text, locale)
+  .split(/(\[\[\w+\]\]|\{email\})/)
+  .filter((part) => part !== "")
+  .map((part) => {
+    if (part === "{email}") return { kind: "email" as const };
+    const key = /^\[\[(\w+)\]\]$/.exec(part)?.[1];
+    return key && isKey(key) ? { kind: "doc" as const, key } : { kind: "text" as const, text: part };
+  });
+---
+
+{
+  parts.map((part) =>
+    part.kind === "email" ? (
+      <a class="link" href={`mailto:${contactEmail}`}>{contactEmail}</a>
+    ) : part.kind === "doc" ? (
+      <a class="link" href={legalPath(locale, part.key)}>{labels[part.key]}</a>
+    ) : (
+      part.text
+    ),
+  )
+}

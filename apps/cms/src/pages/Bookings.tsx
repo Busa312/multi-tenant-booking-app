@@ -26,6 +26,7 @@ import { BookingsMonthGrid } from "../components/BookingsMonthGrid.js";
 import { CardSkeleton } from "../components/CardSkeleton.js";
 import { type ActionMenuItem, Alert, Button, TextInput } from "../components/ui/index.js";
 import { formatPhone } from "../lib/formatPhone.js";
+import { customerName } from "../lib/customerName.js";
 
 const DAY_ROW = "48px";
 const WEEK_ROW = "74px";
@@ -170,7 +171,7 @@ export function BookingsPage() {
   function cancel(appointment: AppointmentSummary) {
     setConfirmRequest({
       title: t("bookings.actionCancel"),
-      message: t("bookings.confirmCancel", { name: appointment.userName }),
+      message: t("bookings.confirmCancel", { name: customerName(appointment, t) }),
       confirmLabel: t("bookings.actionCancel"),
       danger: true,
       run: () => void cancelConfirmed(appointment),
@@ -272,7 +273,10 @@ export function BookingsPage() {
     <AppShell title={t("bookings.title")} subtitle={subtitle()}>
       <div>
         <div className="mb-4 flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5">
+          {/* Wraps on a phone: Russian's longer "Today" doesn't fit beside the date */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
+            {/* The arrows stay with the date; the weekday and Today wrap below on a phone */}
+            <div className="flex items-center gap-1.5">
             <Button
               iconOnly
               size="sm"
@@ -299,6 +303,7 @@ export function BookingsPage() {
               disabled={!date}
               onClick={() => step(1)}
             />
+            </div>
             {/* The field's 03/12/2026 can read as March 12: the weekday settles it */}
             {date && <span className="ml-1 text-sm font-semibold whitespace-nowrap">{formatWeekdayName(date, lang)}</span>}
             <Button

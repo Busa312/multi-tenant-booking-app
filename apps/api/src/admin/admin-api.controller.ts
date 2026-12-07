@@ -3,12 +3,20 @@ import { ConfigService } from "@nestjs/config";
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { FastifyReply } from "fastify";
 import type {
+  AccountDeletionResponse,
   AdminContactRequest,
+  AdminDeleteTenantRequest,
   AdminCreatePlanRequest,
   AdminImportBookingsRequest,
   AdminImportBookingsResponse,
   AdminLoginRequest,
+  AdminLoginResponse,
+  AdminMfaRequest,
+  AdminMfaResponse,
+  AdminMfaStatus,
   AdminPlan,
+  AdminRecoveryCodesRequest,
+  AdminRecoveryCodesResponse,
   AdminSession,
   AdminTenantSummary,
   AdminUpdateContactRequest,
@@ -28,8 +36,18 @@ import { PLAN_ID } from "../billing/plans.js";
 import { ContactService } from "../contact/contact.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { TenantContextService } from "../tenant/tenant-context.service.js";
+import { AccountDeletionService } from "../account/account-deletion.service.js";
 import { AdminAuthService } from "./admin-auth.service.js";
-import { ADMIN_COOKIE, adminCookieConfig, clearAdminCookie, setAdminCookie, type AdminCookieConfig } from "./admin-cookie.js";
+import {
+  ADMIN_COOKIE,
+  ADMIN_MFA_COOKIE,
+  adminCookieConfig,
+  clearAdminCookie,
+  clearAdminMfaCookie,
+  setAdminCookie,
+  setAdminMfaCookie,
+  type AdminCookieConfig,
+} from "./admin-cookie.js";
 import { AdminSessionGuard, type AdminRequest } from "./admin-session.guard.js";
 
 // R330: per address. Generous for a person, tight for a script.
@@ -55,6 +73,7 @@ export class AdminApiController {
     private readonly setupLinks: OwnerSetupLinkService,
     private readonly contact: ContactService,
     private readonly bookingImport: BookingImportService,
+    private readonly deletion: AccountDeletionService,
     config: ConfigService,
   ) {
     this.cookie = adminCookieConfig((key) => config.get<string>(key));
@@ -63,10 +82,45 @@ export class AdminApiController {
   @Post("login")
   @HttpCode(200)
   @RateLimit({ name: "admin-login", max: 10, windowSeconds: 15 * 60 })
-  async login(@Body() body: AdminLoginRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<AdminSession> {
-    const { token, session } = await this.auth.login(body);
+  async login(@Body() body: AdminLoginRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<AdminLoginResponse> {
+    // R670: the password opens the second step only; no session yet.
+    const { challengeToken, expiresAt, next } = await this.auth.login(body);
+    setAdminMfaCookie(reply, challengeToken, expiresAt, this.cookie);
+    return next;
+  }
+
+  // R670: the code from the authenticator app (or a recovery code) turns the challenge into a session
+  @Post("login/mfa")
+  @HttpCode(200)
+  @RateLimit({ name: "admin-mfa", max: 10, windowSeconds: 15 * 60 })
+  async loginMfa(
+    @Body() body: AdminMfaRequest,
+    @Req() request: AdminRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<AdminMfaResponse> {
+    const { token, session, result } = await this.auth.completeMfa(request.cookies?.[ADMIN_MFA_COOKIE], body?.code);
+    clearAdminMfaCookie(reply, this.cookie);
     setAdminCookie(reply, token, new Date(session.expiresAt), this.cookie);
-    return session;
+    return { session, ...result };
+  }
+
+  @Get("mfa")
+  @UseGuards(AdminSessionGuard)
+  @RateLimit({ name: "admin-read", ...LIMIT_READ })
+  async mfaStatus(): Promise<AdminMfaStatus> {
+    const status = await this.auth.mfaStatus();
+    // A signed-in admin has passed the second step, so it is set up.
+    if (!status) throw new NotFoundException("Two-step sign-in isn't set up");
+    return status;
+  }
+
+  // R670: a new set of recovery codes; the old ones stop working
+  @Post("mfa/recovery-codes")
+  @HttpCode(200)
+  @UseGuards(AdminSessionGuard)
+  @RateLimit({ name: "admin-mfa", max: 10, windowSeconds: 15 * 60 })
+  async regenerateRecoveryCodes(@Body() body: AdminRecoveryCodesRequest): Promise<AdminRecoveryCodesResponse> {
+    return { recoveryCodes: await this.auth.regenerateRecoveryCodes(body?.code) };
   }
 
   @Post("logout")
@@ -133,11 +187,35 @@ export class AdminApiController {
     return this.tenantContext.runWithTenant(id, () => this.bookingImport.run(body));
   }
 
-  /** The tenant table has no RLS: this is the platform checking the salon exists. */
-  private async assertTenant(id: string): Promise<void> {
+  // R660: deleting a salon as its owner would — offline now, erased in 30 days
+  @Post("tenants/:id/delete")
+  @HttpCode(200)
+  @UseGuards(AdminSessionGuard)
+  @RateLimit({ name: "admin-write", max: 120, windowSeconds: 60 * 60 })
+  async deleteTenant(@Param("id") id: string, @Body() body: AdminDeleteTenantRequest): Promise<AccountDeletionResponse> {
+    await this.assertTenant(id);
+    return this.deletion.deleteByAdmin(id, body?.subdomain);
+  }
+
+  // R660: a deleted salon back, before it is erased
+  @Post("tenants/:id/restore")
+  @HttpCode(204)
+  @UseGuards(AdminSessionGuard)
+  @RateLimit({ name: "admin-write", max: 120, windowSeconds: 60 * 60 })
+  async restoreTenant(@Param("id") id: string): Promise<void> {
+    await this.assertTenant(id, { allowDeleted: true });
+    await this.deletion.restore(id);
+  }
+
+  /**
+   * The tenant table has no RLS: this is the platform checking the salon
+   * exists. R660: a deleted salon takes nothing but a restore.
+   */
+  private async assertTenant(id: string, { allowDeleted = false } = {}): Promise<void> {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new BadRequestException("Invalid salon id");
-    const tenant = await this.prisma.client.tenant.findUnique({ where: { id }, select: { id: true } });
+    const tenant = await this.prisma.client.tenant.findUnique({ where: { id }, select: { deletionRequestedAt: true } });
     if (!tenant) throw new NotFoundException("No such salon");
+    if (tenant.deletionRequestedAt && !allowDeleted) throw new BadRequestException("This salon was deleted. Restore it first.");
   }
 
   // R550: the plans, edited without a deploy

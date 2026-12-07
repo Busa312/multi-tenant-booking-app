@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { homeVisitFeeOf } from "@booking/shared-types";
 import type { Location, Service, VisitPlace, VisitSlot } from "@booking/shared-types";
 import type { Translate } from "@/i18n/locales";
 import type { FailureReason } from "@/lib/actions";
 import { BookingSummary } from "./BookingSummary";
+import { PhoneConsentNote } from "./PhoneConsentNote";
 import type { CustomerDetails } from "./BookingWizard";
-import { useLocaleHref } from "@/lib/useLocaleHref";
 import { isTextableNumber } from "@/lib/phone";
 import { BTN_BACK, BTN_NEXT, FIELD, FOOTER, INPUT, LABEL, STEP, STEP_HEADING } from "@/lib/wizardClasses";
 
@@ -56,7 +55,6 @@ export function StepDetails({
   t,
   text,
 }: StepDetailsProps) {
-  const href = useLocaleHref();
   const [userName, setUserName] = useState(initial?.userName ?? "");
   const [phoneNumber, setPhoneNumber] = useState(initial?.phoneNumber ?? "");
   // R630
@@ -173,6 +171,8 @@ export function StepDetails({
         </label>
 
         <span className="-mt-2 text-xs text-base-content/65">{t("booking.details.phoneHint")}</span>
+        {/* R340: confirming the number is accepting the terms — said where the number is typed */}
+        <PhoneConsentNote t={t} />
 
         {/* R630: where the professional comes to */}
         {atHome && (
@@ -219,19 +219,6 @@ export function StepDetails({
             {t(error === "blocked" ? "booking.blocked" : "common.somethingWrong")}
           </p>
         )}
-
-        {/* R340: what booking agrees to, before any data is sent */}
-        <p className="text-xs text-base-content/65">
-          {t("booking.details.consentBefore")}
-          <Link className="link" href={href("/terms")} target="_blank">
-            {t("legal.termsTitle")}
-          </Link>
-          {t("booking.details.consentAnd")}
-          <Link className="link" href={href("/privacy")} target="_blank">
-            {t("legal.privacyTitle")}
-          </Link>
-          {t("booking.details.consentAfter")}
-        </p>
 
         <div className={FOOTER}>
           <button type="button" className={BTN_BACK} onClick={onBack} disabled={isSubmitting}>

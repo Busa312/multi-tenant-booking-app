@@ -44,7 +44,8 @@ export class BillingScheduler implements OnApplicationBootstrap, OnModuleDestroy
     if (this.running) return;
     this.running = true;
     try {
-      const tenants = await this.prisma.client.tenant.findMany({ select: { id: true } });
+      // R660: a deleted account renews nothing (its card is already forgotten).
+      const tenants = await this.prisma.client.tenant.findMany({ where: { deletionRequestedAt: null }, select: { id: true } });
       for (const { id } of tenants) {
         try {
           await this.tenantContext.runWithTenant(id, async () => {

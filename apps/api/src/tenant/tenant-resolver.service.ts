@@ -30,6 +30,8 @@ export class TenantResolverService {
     const tenant = await this.prisma.client.tenant.findFirst({
       where: {
         OR: [{ subdomain }, { customDomain: hostname, domainVerifiedAt: { not: null } }],
+        // R660: a deleted account's booking site is gone at once.
+        deletionRequestedAt: null,
       },
       select: { id: true },
     });

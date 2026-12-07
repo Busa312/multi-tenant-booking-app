@@ -12,9 +12,9 @@ export const appInstallUrl = (locale: Locale): string => `${cmsUrl.replace(/\/$/
 /** R580: the platform's inbox, offered beside the contact form and in the footer. */
 export const contactEmail = "contact@book-it.ge";
 
-/** The business in the screenshots (the seed's "aura" tenant), as it would
+/** The business in the screenshots (the seed's "salon" tenant), as it would
     be addressed on this environment's domain. */
 export const demoBusiness = (site: URL | undefined) => ({
-  name: "Aura Beauty Studio",
-  host: `aura.${(site?.hostname ?? "book-it.ge").replace(/^www\./, "")}`,
+  name: "Beauty Salon",
+  host: `salon.${(site?.hostname ?? "book-it.ge").replace(/^www\./, "")}`,
 });

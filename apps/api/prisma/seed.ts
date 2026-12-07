@@ -172,7 +172,7 @@ async function main() {
 
   await seedCarWash();
   await seedBeautyStudio(DEMO_BEAUTY);
-  await seedBeautyStudio(AURA_BEAUTY);
+  await seedBeautyStudio(SHOWCASE_SALON);
 }
 
 /**
@@ -304,6 +304,10 @@ interface BeautyStudio {
   colors: { primary: string; secondary: string; background: string; text: string };
   /** First hex digit of the studio's fixed ids (uuid("<series>d", n) …), unique per studio. */
   idSeries: string;
+  /** An earlier subdomain/login of the same studio: a database seeded under it is renamed in place. */
+  former?: { name: string; subdomain: string; email: string };
+  /** R480: given free time by the admin, so it never runs out of trial (the screenshots never show a payment banner). */
+  free?: boolean;
 }
 
 const DEMO_BEAUTY: BeautyStudio = {
@@ -315,16 +319,18 @@ const DEMO_BEAUTY: BeautyStudio = {
 };
 
 /**
- * The same menu under a real-sounding name: the business the marketing site's
+ * The same menu under a plain, generic name: the business the marketing site's
  * screenshots show (apps/marketing/scripts/capture-screens.mjs), so they never
- * say "Demo".
+ * say "Demo" and never name anyone.
  */
-const AURA_BEAUTY: BeautyStudio = {
-  name: "Aura Beauty Studio",
-  subdomain: "aura",
-  email: "owner@aura.local",
+const SHOWCASE_SALON: BeautyStudio = {
+  name: "Beauty Salon",
+  subdomain: "salon",
+  email: "owner@salon.local",
   colors: { primary: "#3f4a3c", secondary: "#a9b79c", background: "#f3f2ec", text: "#22281f" },
   idSeries: "a",
+  former: { name: "Aura Beauty Studio", subdomain: "aura", email: "owner@aura.local" },
+  free: true,
 };
 
 /**
@@ -362,6 +368,21 @@ async function addRussian(
 }
 
 async function seedBeautyStudio(studio: BeautyStudio) {
+  // Its fixed ids already belong to the tenant seeded under the old name: rename that one.
+  if (studio.former && !(await prisma.tenant.findUnique({ where: { subdomain: studio.subdomain } }))) {
+    const old = await prisma.tenant.findUnique({ where: { subdomain: studio.former.subdomain } });
+    if (old) {
+      await prisma.tenant.update({
+        where: { id: old.id },
+        data: { subdomain: studio.subdomain, ...(old.name === studio.former.name ? { name: studio.name } : {}) },
+      });
+      await prisma.tenantUser.updateMany({
+        where: { tenantId: old.id, email: studio.former.email },
+        data: { email: studio.email },
+      });
+    }
+  }
+
   const tenant = await prisma.tenant.upsert({
     where: { subdomain: studio.subdomain },
     update: {},
@@ -601,18 +622,18 @@ async function seedBeautyStudio(studio: BeautyStudio) {
     });
   }
 
-  await seedSubscription(tenant.id);
+  await seedSubscription(tenant.id, studio.free);
 
   // eslint-disable-next-line no-console
   console.log(`Seeded tenant "${tenant.subdomain}" — ${serviceNumber} services in ${menu.length} categories — login as ${studio.email} / password123`);
 }
 
 /** R480: a 14-day trial from when the salon was first seeded; left alone on re-runs. */
-async function seedSubscription(tenantId: string) {
+async function seedSubscription(tenantId: string, free = false) {
   await prisma.subscription.upsert({
     where: { tenantId },
-    update: {},
-    create: { tenantId, planId: "early", trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000) },
+    update: free ? { free } : {},
+    create: { tenantId, planId: "early", trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), free },
   });
 }
 

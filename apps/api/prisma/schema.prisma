@@ -61,6 +61,11 @@ model Tenant {
   onboardingDismissedAt DateTime? @map("onboarding_dismissed_at") @db.Timestamptz
   // Finishing (the last step) is not the same as hiding the dashboard card.
   onboardingFinishedAt  DateTime? @map("onboarding_finished_at") @db.Timestamptz
+  // R660: the account was deleted (by its owner or the platform admin) at this
+  // time: offline at once, erased for good 30 days later unless restored.
+  // `deletion_requested_by` is "owner" or "admin" (CHECK in the migration).
+  deletionRequestedAt   DateTime? @map("deletion_requested_at") @db.Timestamptz
+  deletionRequestedBy   String?   @map("deletion_requested_by")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   locations       Location[]
@@ -364,6 +369,9 @@ model Appointment {
   // the customer confirmed through their link. Moving it clears both.
   reminderSentAt       DateTime?         @map("reminder_sent_at") @db.Timestamptz
   confirmedAt          DateTime?         @map("confirmed_at") @db.Timestamptz
+  // R680: when the customer's details (name, phone, email, address, notes)
+  // were removed, two years after the booking's start. null = still there.
+  anonymizedAt         DateTime?         @map("anonymized_at") @db.Timestamptz
   // R630: business | customer. At the customer's address, the address is set
   // (CHECK: exactly then), travel time is kept free around it, and the visit's
   // first segment carries the home-visit fee. All snapshotted at booking.
@@ -584,7 +592,55 @@ model ContactRequest {
   locale    String
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   handledAt DateTime? @map("handled_at") @db.Timestamptz
+  /// R690: the Terms of Service and DPA version (YYYY-MM-DD) accepted by sending the form; null = before R690.
+  termsVersion String? @map("terms_version")
 
   @@index([createdAt])
   @@map("contact_request")
+}
+
+/// R660: an erased salon's invoices, kept for the platform's records after
+/// everything else of the salon is gone. Platform-wide, like contact_request:
+/// the salon no longer exists, so there is no tenant to scope it to (no RLS),
+/// and only the platform reads it. No customer data.
+model InvoiceArchive {
+  /// The invoice's own id (subscription_payment.id).
+  id               String    @id @db.Uuid
+  formerTenantId   String    @map("former_tenant_id") @db.Uuid
+  tenantName       String    @map("tenant_name")
+  tenantSubdomain  String    @map("tenant_subdomain")
+  orderId          String    @unique @map("order_id")
+  kind             String
+  planId           String?   @map("plan_id")
+  amount           Decimal   @db.Decimal(10, 2)
+  extraTextsAmount Decimal   @default(0) @map("extra_texts_amount") @db.Decimal(10, 2)
+  periodStart      DateTime? @map("period_start") @db.Timestamptz
+  periodEnd        DateTime? @map("period_end") @db.Timestamptz
+  status           String
+  flittPaymentId   String?   @map("flitt_payment_id")
+  cardMasked       String?   @map("card_masked")
+  failureReason    String?   @map("failure_reason")
+  createdAt        DateTime  @map("created_at") @db.Timestamptz
+  settledAt        DateTime? @map("settled_at") @db.Timestamptz
+  archivedAt       DateTime  @default(now()) @map("archived_at") @db.Timestamptz
+
+  @@index([formerTenantId])
+  @@map("invoice_archive")
+}
+
+/// R670: the platform admin's second factor (an authenticator app). One row
+/// per admin email (R430's ADMIN_EMAIL): changing that address means setting
+/// 2FA up again. Platform-wide, no tenant (no RLS). The secret is encrypted
+/// with a key derived from JWT_SECRET; recovery codes are kept only as hashes.
+model AdminMfa {
+  /// sha256 of the lower-cased admin email.
+  emailHash          String   @id @map("email_hash")
+  secretEncrypted    String   @map("secret_encrypted")
+  recoveryCodeHashes String[] @map("recovery_code_hashes")
+  /// The last 30-second step a code was accepted for: a code works once.
+  lastUsedStep       BigInt   @default(0) @map("last_used_step")
+  enrolledAt         DateTime @default(now()) @map("enrolled_at") @db.Timestamptz
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("admin_mfa")
 }

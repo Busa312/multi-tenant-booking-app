@@ -9,6 +9,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { isValidTimezone } from "../common/timezone.js";
 import { MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH } from "../booking/booking-rules.js";
 import { issueInviteToken } from "../auth/invite-token.js";
+import { serializeAccountDeletion } from "../common/serializers.js";
 import { OwnerSetupLinkService } from "./owner-setup-link.service.js";
 
 /**
@@ -164,6 +165,8 @@ export class OnboardingService {
         createdAt: true,
         onboardingFinishedAt: true,
         onboardingDismissedAt: true,
+        deletionRequestedAt: true,
+        deletionRequestedBy: true,
       },
     });
     return tenants.map((tenant) => ({
@@ -173,6 +176,8 @@ export class OnboardingService {
       timezone: tenant.timezone,
       createdAt: tenant.createdAt.toISOString(),
       setup: tenant.onboardingFinishedAt ? "finished" : tenant.onboardingDismissedAt ? "hidden" : "in_progress",
+      // R660: deleted, and restorable until erased
+      deletion: serializeAccountDeletion(tenant.deletionRequestedAt, tenant.deletionRequestedBy),
     }));
   }
 }

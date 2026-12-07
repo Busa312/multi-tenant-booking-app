@@ -12,6 +12,7 @@ import { ConfirmedBadge } from "./ConfirmedBadge.js";
 import { HomeVisitAddress } from "./HomeVisitAddress.js";
 import { ActionMenu, type ActionMenuItem, Table, TableEmpty, TableHead, TableRow, Pagination } from "./ui/index.js";
 import { formatPhone } from "../lib/formatPhone.js";
+import { customerName } from "../lib/customerName.js";
 
 interface BookingsDayTableProps {
   appointments: AppointmentSummary[];
@@ -37,6 +38,16 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
   const nameOf = useLocalizedName();
   const pager = usePagination(appointments, PAGE_SIZE, listKey);
 
+  // Nothing booked: the message alone, as wide as the screen. Inside the
+  // 680 px table it would be centred off a phone's edge.
+  if (appointments.length === 0) {
+    return (
+      <Table>
+        <TableEmpty>{t("bookings.empty")}</TableEmpty>
+      </Table>
+    );
+  }
+
   return (
     <div className="overflow-x-auto">
       <Table className="min-w-[680px]">
@@ -60,7 +71,7 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
               <span className="block font-normal text-base-content/70">{formatTimeLabel(appointment.endAt, timezone, lang)}</span>
             </div>
             <div>
-              <div className="font-semibold">{appointment.userName}</div>
+              <div className="font-semibold">{customerName(appointment, t)}</div>
               <div className="mt-0.5 text-sm text-base-content/70">{formatPhone(appointment.phoneNumber)}</div>
               <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
                 <ConfirmedBadge appointment={appointment} />
@@ -82,13 +93,12 @@ export function BookingsDayTable({ appointments, listKey, timezone, actionsFor }
             </div>
             <div className="flex justify-end">
               <ActionMenu
-                ariaLabel={t("common.rowActions", { name: appointment.userName })}
+                ariaLabel={t("common.rowActions", { name: customerName(appointment, t) })}
                 items={actionsFor(appointment)}
               />
             </div>
           </TableRow>
         ))}
-        {appointments.length === 0 && <TableEmpty>{t("bookings.empty")}</TableEmpty>}
       </Table>
       <Pagination {...pager} />
     </div>

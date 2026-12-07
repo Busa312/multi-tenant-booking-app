@@ -1,5 +1,7 @@
 import type { Prisma } from "../../generated/prisma/index.js";
 import type {
+  AccountDeletionResponse,
+  AdminTenantSummary,
   Appointment,
   AppointmentServiceLine,
   AppointmentSummary,
@@ -16,6 +18,7 @@ import type {
   TimeOff,
   Visit,
 } from "@booking/shared-types";
+import { eraseAt } from "../account/account-deletion-rules.js";
 
 type PrismaTenant = Prisma.TenantGetPayload<Record<string, never>>;
 type PrismaProfessional = Prisma.ProfessionalGetPayload<Record<string, never>>;
@@ -37,6 +40,15 @@ export const serializeLocalizedText = (value: Prisma.JsonValue | null): Localize
 
 /** A computed money total (a Decimal sum) on the wire: always two decimals, never a float. */
 export const serializeMoney = (value: Prisma.Decimal): string => value.toFixed(2);
+
+/** R660: when an account deleted at `requestedAt` is erased, unless restored first. */
+export const serializeEraseAt = (requestedAt: Date): AccountDeletionResponse => ({ eraseAt: eraseAt(requestedAt).toISOString() });
+
+/** R660: a salon's deletion as the platform admin sees it; null for a live salon. */
+export const serializeAccountDeletion = (requestedAt: Date | null, requestedBy: string | null): AdminTenantSummary["deletion"] =>
+  requestedAt
+    ? { requestedAt: requestedAt.toISOString(), requestedBy: requestedBy === "admin" ? "admin" : "owner", ...serializeEraseAt(requestedAt) }
+    : null;
 
 export const APPOINTMENT_INCLUDE = {
   services: {
@@ -195,6 +207,8 @@ export const serializeAppointment = (a: PrismaAppointment): Appointment => ({
   customerAddressNote: a.customerAddressNote,
   travelMinutes: a.travelMinutes,
   homeVisitFee: a.homeVisitFee.toString(),
+  // R680
+  anonymized: a.anonymizedAt !== null,
 });
 
 export const APPOINTMENT_SUMMARY_INCLUDE = {

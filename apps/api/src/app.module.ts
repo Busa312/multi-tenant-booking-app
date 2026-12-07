@@ -14,6 +14,8 @@ import { RateLimitModule } from "./rate-limit/rate-limit.module.js";
 import { AdminModule } from "./admin/admin.module.js";
 import { BillingModule } from "./billing/billing.module.js";
 import { ContactModule } from "./contact/contact.module.js";
+import { AccountModule } from "./account/account.module.js";
+import { RetentionModule } from "./retention/retention.module.js";
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { ContactModule } from "./contact/contact.module.js";
     AdminModule,
     BillingModule,
     ContactModule,
+    AccountModule,
+    RetentionModule,
   ],
 })
 export class AppModule implements NestModule {

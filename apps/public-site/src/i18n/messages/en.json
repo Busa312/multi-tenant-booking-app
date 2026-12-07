@@ -92,9 +92,6 @@
       "submitting": "Booking…",
       "slotTaken": "That time was taken while you were filling this in. Please pick another.",
       "phoneHint": "We'll text a code to confirm it, and send your booking link to it.",
-      "consentBefore": "By booking you agree to the ",
-      "consentAnd": " and the ",
-      "consentAfter": ".",
       "address": "Your address",
       "addressPlaceholder": "Street and number",
       "addressDetails": "Flat, entrance, floor (optional)",
@@ -173,6 +170,11 @@
       "professionalFirstHint": "Your whole visit will be with them.",
       "freeAt": "Showing who's free at {time}.",
       "nobody": "Nobody here can be booked online right now."
+    },
+    "consent": {
+      "before": "By confirming your phone number, you agree to the ",
+      "middle": " and confirm you have read the ",
+      "after": "."
     }
   },
   "manage": {

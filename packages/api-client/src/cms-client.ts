@@ -1,4 +1,8 @@
 import type {
+  SetProfessionalLoginRequest,
+  AccountDeletionPreview,
+  AccountDeletionResponse,
+  DeleteAccountRequest,
   CmsLang,
   AppointmentSummary,
   AvailabilitySlot,
@@ -205,6 +209,11 @@ export class CmsApiClient {
     return this.http.post<InviteProfessionalResponse>(`/cms/professionals/${id}/invite`, payload);
   }
 
+  /** R320: turns a professional's CMS login off (its sessions end) or back on. */
+  setProfessionalLogin(id: string, payload: SetProfessionalLoginRequest) {
+    return this.http.patch<ProfessionalSummary>(`/cms/professionals/${id}/login`, payload);
+  }
+
   listBusinessHours() {
     return this.http.get<BusinessHours[]>("/cms/business-hours");
   }
@@ -258,6 +267,16 @@ export class CmsApiClient {
   }
 
   /** R470: forgets the saved card; the overview comes back without it. */
+  /** R660: what deleting the account would leave behind (bookings still to come). */
+  getAccountDeletionPreview() {
+    return this.http.get<AccountDeletionPreview>("/cms/account/deletion");
+  }
+
+  /** R660: deletes the business account. Every session ends, this one included. */
+  deleteAccount(payload: DeleteAccountRequest) {
+    return this.http.post<AccountDeletionResponse>("/cms/account/deletion", payload);
+  }
+
   removeSubscriptionCard() {
     return this.http.delete<SubscriptionOverview>("/cms/subscription/card");
   }

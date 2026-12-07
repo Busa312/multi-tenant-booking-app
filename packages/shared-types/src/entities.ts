@@ -228,6 +228,8 @@ export interface Appointment {
   travelMinutes: number;
   /** On a home visit's first segment; "0" elsewhere. Not part of `price`. */
   homeVisitFee: string;
+  /** R680: over two years old, so the customer's name, phone, address and notes were removed. */
+  anonymized: boolean;
 }
 
 /** R390: one weekday the salon is open, for visitors. Closed days are simply absent. */

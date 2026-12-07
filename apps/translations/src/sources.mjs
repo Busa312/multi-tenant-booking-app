@@ -77,4 +77,14 @@ export const SOURCES = [
     },
     locked: ["htmlLang", "ogLocale", "features.items.*.icon"],
   },
+  {
+    id: "marketing-legal",
+    label: "Marketing site · legal",
+    hint: "Privacy policies, DPA, terms and cookie policy (R690)",
+    files: {
+      en: { kind: "ts", file: "apps/marketing/src/i18n/legal/en.ts", exportName: "en" },
+      ka: { kind: "ts", file: "apps/marketing/src/i18n/legal/ka.ts", exportName: "ka" },
+      ru: { kind: "ts", file: "apps/marketing/src/i18n/legal/ru.ts", exportName: "ru" },
+    },
+  },
 ];

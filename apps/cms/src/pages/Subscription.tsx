@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { planName, type SubscriptionOverview, type SubscriptionPaymentSummary, type SubscriptionPlan } from "@booking/shared-types";
+import { useAuth } from "../auth/AuthContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { cachedApi } from "../lib/cache.js";
 import { cx } from "../lib/cx.js";
@@ -8,6 +9,8 @@ import { formatInstantDate } from "../lib/tenantTime.js";
 import { AppShell } from "../components/AppShell.js";
 import { CardSkeleton } from "../components/CardSkeleton.js";
 import { ConfirmModal, type ConfirmRequest } from "../components/ConfirmModal.js";
+import { DeleteAccountCard } from "../components/DeleteAccountCard.js";
+import { DeleteAccountModal } from "../components/DeleteAccountModal.js";
 import { PaymentMethodCard } from "../components/PaymentMethodCard.js";
 import { PlanCard } from "../components/PlanCard.js";
 import { SubscriptionInvoices } from "../components/SubscriptionInvoices.js";
@@ -44,6 +47,11 @@ export function SubscriptionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [overview, setOverview] = useState<SubscriptionOverview | null>(null);
   const [timezone, setTimezone] = useState("Asia/Tbilisi");
+  // R660: the workspace name the delete form asks for, and whether that form is open.
+  const [subdomain, setSubdomain] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,6 +67,7 @@ export function SubscriptionPage() {
       .then(([next, tenant]) => {
         setOverview(next);
         setTimezone(tenant.timezone);
+        setSubdomain(tenant.subdomain);
       })
       .catch(() => setError(t("subscription.errLoad")));
   }
@@ -100,7 +109,13 @@ export function SubscriptionPage() {
     if (orderId) {
       // The order id has done its job; a reload shouldn't confirm it again.
       setSearchParams({}, { replace: true });
-      void cachedApi.getTenant().then((tenant) => setTimezone(tenant.timezone)).catch(() => undefined);
+      void cachedApi
+        .getTenant()
+        .then((tenant) => {
+          setTimezone(tenant.timezone);
+          setSubdomain(tenant.subdomain);
+        })
+        .catch(() => undefined);
       void confirmReturn(orderId);
     } else {
       void load();
@@ -155,6 +170,12 @@ export function SubscriptionPage() {
   }
 
   const date = (iso: string) => formatInstantDate(iso, timezone, lang);
+
+  /** R660: the account is gone and every session with it — to the sign-in page, which says until when it can be restored. */
+  function afterDeletion(eraseAt: string) {
+    navigate("/login", { replace: true, state: { accountDeleted: date(eraseAt) } });
+    void logout();
+  }
   const paying = overview !== null && overview.status === "active";
 
   /** R540: the salon has more open locations than this plan includes, so it can't be paid for or switched to. */
@@ -282,6 +303,8 @@ export function SubscriptionPage() {
             )}
 
             <SubscriptionInvoices payments={overview.payments} timezone={timezone} />
+
+            {subdomain && <DeleteAccountCard onDelete={() => setDeleting(true)} />}
           </>
         ) : (
           !error && <CardSkeleton rows={4} rowHeight="44px" />
@@ -289,6 +312,16 @@ export function SubscriptionPage() {
       </div>
 
       {confirmRequest && <ConfirmModal request={confirmRequest} onClose={() => setConfirmRequest(null)} />}
+      {deleting && subdomain && (
+        <DeleteAccountModal
+          subdomain={subdomain}
+          timezone={timezone}
+          // R660: paid time that would go unused — not refunded; cancelling instead keeps it
+          paidThrough={overview?.status === "active" && overview.paidThrough && !overview.cancelAtPeriodEnd ? overview.paidThrough : null}
+          onClose={() => setDeleting(false)}
+          onDeleted={afterDeletion}
+        />
+      )}
     </AppShell>
   );
 }

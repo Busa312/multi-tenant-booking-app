@@ -10,6 +10,7 @@ import { BlockedBadge } from "./BlockedBadge.js";
 import { ConfirmedBadge } from "./ConfirmedBadge.js";
 import { HomeVisitAddress } from "./HomeVisitAddress.js";
 import { ActionMenu, type ActionMenuItem } from "./ui/index.js";
+import { customerName } from "../lib/customerName.js";
 
 interface BookingCardProps {
   appointment: AppointmentSummary;
@@ -38,11 +39,11 @@ export function BookingCard({ appointment, timezone, actions }: BookingCardProps
         <span className="text-xs font-semibold tabular-nums">{formatTimeLabel(appointment.startAt, timezone, lang)}</span>
         <ActionMenu
           className="-mr-1 ml-auto"
-          ariaLabel={t("common.rowActions", { name: appointment.userName })}
+          ariaLabel={t("common.rowActions", { name: customerName(appointment, t) })}
           items={actions}
         />
       </div>
-      <div className="mt-0.5 truncate text-[13px] font-semibold">{appointment.userName}</div>
+      <div className="mt-0.5 truncate text-[13px] font-semibold">{customerName(appointment, t)}</div>
       <div className="truncate text-xs text-base-content/70">{serviceLabel(appointment, nameOf)}</div>
       {/* R630 */}
       <HomeVisitAddress appointment={appointment} compact />

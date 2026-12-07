@@ -7,8 +7,20 @@ describe("parseContactForm", () => {
   it("keeps a filled-in form, trimmed, with empty optional fields as null", () => {
     expect(parseContactForm({ ...FORM, name: "  Nino ", email: "", message: " " })).toEqual({
       kind: "valid",
-      data: { name: "Nino", business: "Vake Nails", phone: "+995 599 12 34 56", email: null, message: null, locale: "ru" },
+      data: { name: "Nino", business: "Vake Nails", phone: "+995 599 12 34 56", email: null, message: null, locale: "ru", termsVersion: null },
     });
+  });
+
+  // R690
+  it("keeps the version of the terms the page showed, and ignores anything that isn't one", () => {
+    const valid = (termsVersion: unknown) => {
+      const parsed = parseContactForm({ ...FORM, termsVersion });
+      return parsed.kind === "valid" ? parsed.data.termsVersion : "refused";
+    };
+    expect(valid("2026-12-07")).toBe("2026-12-07");
+    expect(valid(" 2026-12-07 ")).toBe("2026-12-07");
+    expect(valid("yesterday")).toBeNull();
+    expect(valid(undefined)).toBeNull();
   });
 
   it("treats a filled honeypot as a bot, whatever else is in the form", () => {

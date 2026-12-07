@@ -150,12 +150,35 @@ export function ProfessionalsPage() {
     }
   }
 
+  /** R320: turning a login off signs it out everywhere, so it is asked first; turning it back on isn't. */
+  function handleLoginOff(p: ProfessionalSummary) {
+    setConfirmRequest({
+      title: t("professionals.loginOff"),
+      message: t("professionals.confirmLoginOff", { name: nameOf(p.name, p.nameI18n) }),
+      confirmLabel: t("professionals.loginOff"),
+      danger: true,
+      run: () => void setLogin(p, false),
+    });
+  }
+
+  async function setLogin(p: ProfessionalSummary, active: boolean) {
+    setListError(null);
+    try {
+      await cachedApi.setProfessionalLogin(p.id, { active });
+      load();
+    } catch {
+      setListError(t("professionals.errLogin"));
+    }
+  }
+
   function rowActions(p: ProfessionalSummary): ActionMenuItem[] {
     return [
       { label: t("professionals.hours"), icon: "schedule", to: `/hours?professionalId=${p.id}` },
       ...(p.cmsLoginStatus === "none"
         ? ([{ label: t("professionals.invite"), icon: "mail", onSelect: () => setInviteTarget(p) }] satisfies ActionMenuItem[])
-        : []),
+        : p.cmsLoginActive === false
+          ? ([{ label: t("professionals.loginOn"), icon: "person", onSelect: () => void setLogin(p, true) }] satisfies ActionMenuItem[])
+          : ([{ label: t("professionals.loginOff"), icon: "lock", onSelect: () => handleLoginOff(p) }] satisfies ActionMenuItem[])),
       p.isActive
         ? { label: t("professionals.deactivate"), icon: "visibility_off", onSelect: () => handleDeactivateClick(p) }
         : { label: t("professionals.reactivate"), icon: "visibility", onSelect: () => handleReactivate(p) },
@@ -194,7 +217,12 @@ export function ProfessionalsPage() {
                   <div className="font-semibold">{nameOf(p.name, p.nameI18n)}</div>
                   <div className="text-sm text-base-content/70">{serviceNames(p)}</div>
                   <div>
-                    <Pill tone={LOGIN_STATUS_TONE[p.cmsLoginStatus]}>{t(LOGIN_STATUS_KEY[p.cmsLoginStatus])}</Pill>
+                    {/* R320: a login the owner turned off */}
+                    {p.cmsLoginStatus !== "none" && p.cmsLoginActive === false ? (
+                      <Pill tone="neutral">{t("professionals.statusLoginOff")}</Pill>
+                    ) : (
+                      <Pill tone={LOGIN_STATUS_TONE[p.cmsLoginStatus]}>{t(LOGIN_STATUS_KEY[p.cmsLoginStatus])}</Pill>
+                    )}
                   </div>
                   <div>
                     <Pill tone={p.isActive ? "success" : "danger"}>

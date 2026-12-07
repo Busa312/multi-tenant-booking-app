@@ -39,7 +39,7 @@ export class ReminderScheduler implements OnApplicationBootstrap, OnModuleDestro
     if (this.running) return;
     this.running = true;
     try {
-      const tenants = await this.prisma.client.tenant.findMany({ where: { reminderHoursBefore: { gt: 0 } }, select: { id: true } });
+      const tenants = await this.prisma.client.tenant.findMany({ where: { reminderHoursBefore: { gt: 0 }, deletionRequestedAt: null }, select: { id: true } });
       for (const { id } of tenants) {
         try {
           await this.tenantContext.runWithTenant(id, () => this.reminders.sendDue(now));

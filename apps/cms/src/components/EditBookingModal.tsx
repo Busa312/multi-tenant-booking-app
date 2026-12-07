@@ -21,6 +21,7 @@ import { NoShowBadge } from "./NoShowBadge.js";
 import { ConfirmedBadge } from "./ConfirmedBadge.js";
 import { HomeAddressFields, type HomeAddress } from "./HomeAddressFields.js";
 import { Alert, Button, Field, Select, TextInput } from "./ui/index.js";
+import { customerName } from "../lib/customerName.js";
 
 interface EditBookingModalProps {
   appointment: AppointmentSummary;
@@ -172,7 +173,7 @@ export function EditBookingModal({
 
   return (
     <Modal
-      title={t("bookings.rescheduleTitle", { name: appointment.userName })}
+      title={t("bookings.rescheduleTitle", { name: customerName(appointment, t) })}
       onClose={onClose}
       footerNote={
         attempted && missing.length > 0 ? (

@@ -8,4 +8,4 @@ interface Props {
 const { tight = false } = Astro.props;
 ---
 
-<mark class:list={["rounded-[0.12em] bg-accent text-accent-content box-decoration-clone", tight ? "pl-[0.12em]" : "px-[0.12em]"]}><slot /></mark>
+<mark class:list={["rounded-[0.12em] bg-accent pb-(--mark-drop) text-accent-content box-decoration-clone", tight ? "pl-[0.12em]" : "px-[0.12em]"]}><slot /></mark>

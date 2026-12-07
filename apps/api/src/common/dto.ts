@@ -331,6 +331,10 @@ export class OnboardingStepDto {
   @ApiProperty({ description: "The owner skipped it for now" }) skipped!: boolean;
 }
 
+export class SetProfessionalLoginRequestDto {
+  @ApiProperty({ description: "R320: false turns the login off and ends its sessions; true turns it back on" }) active!: boolean;
+}
+
 export class OnboardingStatusDto {
   @ApiProperty({ type: [OnboardingStepDto], description: "R420: every step, in order" }) steps!: OnboardingStepDto[];
   @ApiProperty({ description: "Finished, or hidden by the owner" }) dismissed!: boolean;
@@ -857,4 +861,19 @@ export class DeletePushSubscriptionRequestDto {
 
 export class PushEndpointTakenResponseDto {
   @ApiProperty({ enum: ["push_endpoint_taken"] }) code!: "push_endpoint_taken";
+}
+
+// R660: deleting a business account
+export class AccountDeletionPreviewDto {
+  @ApiProperty({ description: "Bookings still to come; their customers aren't told" }) upcomingBookings!: number;
+  @ApiProperty({ description: "Days until the account is erased for good" }) eraseAfterDays!: number;
+}
+
+export class DeleteAccountRequestDto {
+  @ApiProperty({ description: "The account's subdomain, typed again" }) subdomain!: string;
+  @ApiProperty({ description: "The owner's password" }) password!: string;
+}
+
+export class AccountDeletionResponseDto {
+  @ApiProperty({ description: "When the account is erased for good unless restored first (ISO)" }) eraseAt!: string;
 }

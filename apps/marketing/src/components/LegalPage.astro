@@ -1,0 +1,85 @@
+---
+// R690: a legal page — the businesses' and customers' privacy texts, the DPA,
+// the terms and the cookie policy — in this page's language.
+import { messagesFor, type Locale } from "../i18n";
+import { legalFor } from "../i18n/legal";
+import { legalDocKeys, type LegalDocKey } from "../i18n/legal/types";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { fillLegal, legalPath, legalPaths } from "../lib/legal";
+import LegalText from "./LegalText.astro";
+import SiteFooter from "./SiteFooter.astro";
+import SiteHeader from "./SiteHeader.astro";
+
+interface Props {
+  locale: Locale;
+  doc: LegalDocKey;
+}
+
+const { locale, doc } = Astro.props;
+const t = messagesFor(locale);
+const legal = legalFor(locale);
+const page = legal.documents[doc];
+const path = legalPaths[doc];
+const others = legalDocKeys.filter((key) => key !== doc);
+---
+
+<BaseLayout locale={locale} t={t} path={path} title={fillLegal(page.title, locale)} description={fillLegal(page.description, locale)}>
+  <SiteHeader locale={locale} t={t} path={path} />
+  <main class="px-4 py-16 sm:px-6 md:py-24">
+    <article class="mx-auto w-full max-w-3xl">
+      <h1 class="text-3xl font-semibold leading-(--heading-leading) tracking-tight text-balance hyphens-auto break-words sm:text-4xl md:text-5xl">{fillLegal(page.title, locale)}</h1>
+      <p class="mt-4 text-sm text-base-content/60">{legal.updated.replace("{date}", legal.date)}</p>
+      <div class="mt-8 space-y-4 text-lg leading-relaxed text-base-content/80">
+        {page.intro.map((text) => <p><LegalText text={text} locale={locale} /></p>)}
+      </div>
+
+      {
+        page.sections.map((section) => (
+          <section class="mt-12">
+            <h2 class="text-2xl font-semibold tracking-tight hyphens-auto break-words">{fillLegal(section.heading, locale)}</h2>
+            <div class="mt-4 space-y-4 leading-relaxed text-base-content/80">
+              {section.paragraphs?.map((text) => <p><LegalText text={text} locale={locale} /></p>)}
+              {section.bullets && (
+                <ul class="list-disc space-y-2 ps-6">
+                  {section.bullets.map((text) => <li><LegalText text={text} locale={locale} /></li>)}
+                </ul>
+              )}
+              {section.table && (
+                <div class="overflow-x-auto rounded-box border border-base-300">
+                  <table class="table text-sm">
+                    {section.table.head && (
+                      <thead>
+                        <tr>{section.table.head.map((cell) => <th class="align-bottom">{cell}</th>)}</tr>
+                      </thead>
+                    )}
+                    <tbody>
+                      {section.table.rows.map((row) => (
+                        <tr class="align-top">
+                          {row.map((cell, index) => (
+                            // A table without headings is terms and their meaning: the term stands out.
+                            <td class:list={["align-top", !section.table?.head && index === 0 && "font-medium text-base-content"]}>
+                              <LegalText text={cell} locale={locale} />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {section.after?.map((text) => <p><LegalText text={text} locale={locale} /></p>)}
+            </div>
+          </section>
+        ))
+      }
+
+      <nav class="mt-16 border-t border-base-300 pt-8" aria-label={legal.related}>
+        <h2 class="text-sm font-semibold text-base-content/60">{legal.related}</h2>
+        <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+          {others.map((key) => <li><a class="link link-hover" href={legalPath(locale, key)}>{legal.labels[key]}</a></li>)}
+        </ul>
+      </nav>
+    </article>
+  </main>
+  <SiteFooter locale={locale} t={t} path={path} />
+</BaseLayout>

@@ -30,3 +30,21 @@ export function setAdminCookie(reply: FastifyReply, token: string, expiresAt: Da
 export function clearAdminCookie(reply: FastifyReply, config: AdminCookieConfig): void {
   reply.clearCookie(ADMIN_COOKIE, { httpOnly: true, secure: config.secure, sameSite: "strict", path: "/admin" });
 }
+
+/** R670: the challenge between the password and the code — sent only to the sign-in routes. */
+export const ADMIN_MFA_COOKIE = "booking_admin_mfa";
+const MFA_COOKIE_PATH = "/admin/api/login";
+
+export function setAdminMfaCookie(reply: FastifyReply, token: string, expiresAt: Date, config: AdminCookieConfig): void {
+  reply.setCookie(ADMIN_MFA_COOKIE, token, {
+    httpOnly: true,
+    secure: config.secure,
+    sameSite: "strict",
+    path: MFA_COOKIE_PATH,
+    expires: expiresAt,
+  });
+}
+
+export function clearAdminMfaCookie(reply: FastifyReply, config: AdminCookieConfig): void {
+  reply.clearCookie(ADMIN_MFA_COOKIE, { httpOnly: true, secure: config.secure, sameSite: "strict", path: MFA_COOKIE_PATH });
+}
