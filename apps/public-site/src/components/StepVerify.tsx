@@ -6,6 +6,7 @@ import { startVerification, verifyPhone, type FailureReason } from "@/lib/action
 import { BTN_BACK, BTN_NEXT, FOOTER, LABEL, STEP, STEP_HEADING, STEP_HINT } from "@/lib/wizardClasses";
 import type { CodeSent } from "@/lib/wizard-storage";
 import { OtpInput } from "./OtpInput";
+import { PhoneConsentNote } from "./PhoneConsentNote";
 
 interface StepVerifyProps {
   phoneNumber: string;
@@ -205,6 +206,9 @@ export function StepVerify({
             {t("booking.verify.recentlySent")}
           </p>
         )}
+
+        {/* R340: verifying is where the terms are accepted */}
+        <PhoneConsentNote t={t} />
 
         <div className={FOOTER}>
           <button type="button" className={`${BTN_BACK} mr-auto`} onClick={onBack} disabled={isVerifying}>

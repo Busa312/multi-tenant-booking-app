@@ -26,6 +26,7 @@ import { BookingsMonthGrid } from "../components/BookingsMonthGrid.js";
 import { CardSkeleton } from "../components/CardSkeleton.js";
 import { type ActionMenuItem, Alert, Button, TextInput } from "../components/ui/index.js";
 import { formatPhone } from "../lib/formatPhone.js";
+import { customerName } from "../lib/customerName.js";
 
 const DAY_ROW = "48px";
 const WEEK_ROW = "74px";
@@ -170,7 +171,7 @@ export function BookingsPage() {
   function cancel(appointment: AppointmentSummary) {
     setConfirmRequest({
       title: t("bookings.actionCancel"),
-      message: t("bookings.confirmCancel", { name: appointment.userName }),
+      message: t("bookings.confirmCancel", { name: customerName(appointment, t) }),
       confirmLabel: t("bookings.actionCancel"),
       danger: true,
       run: () => void cancelConfirmed(appointment),

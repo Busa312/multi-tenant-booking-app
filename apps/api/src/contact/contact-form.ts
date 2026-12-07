@@ -14,6 +14,8 @@ export interface ContactFormData {
   email: string | null;
   message: string | null;
   locale: ContactLocale;
+  /** R690: the terms version the page showed — sending the form accepts it. null = an older page. */
+  termsVersion: string | null;
 }
 
 export type ParsedContactForm =
@@ -25,6 +27,7 @@ export type ParsedContactForm =
 const LIMITS = { name: 100, business: 150, phone: 40, email: 200, message: 2000 } as const;
 const PHONE = /^\+?[0-9 ()-]{6,40}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TERMS_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
@@ -50,7 +53,10 @@ export function parseContactForm(body: unknown): ParsedContactForm {
     message.length <= LIMITS.message;
   if (!fits) return { kind: "invalid", locale };
 
-  return { kind: "valid", data: { name, business, phone, email: email || null, message: message || null, locale } };
+  // Not a reason to refuse: a page cached from before R690 sends none.
+  const terms = text(fields.termsVersion);
+  const termsVersion = TERMS_VERSION.test(terms) ? terms : null;
+  return { kind: "valid", data: { name, business, phone, email: email || null, message: message || null, locale, termsVersion } };
 }
 
 /** Where the visitor goes next: the marketing site's thank-you or try-again page, in their language. */

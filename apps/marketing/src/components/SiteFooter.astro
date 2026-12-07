@@ -1,5 +1,7 @@
 ---
 import { contactPath, localeHome, type Locale, type Messages } from "../i18n";
+import { legalDocKeys, legalFor } from "../i18n/legal";
+import { legalPath } from "../lib/legal";
 import { appInstallUrl, brandName, cmsUrl, contactEmail } from "../lib/site";
 import LanguageLinks from "./LanguageLinks.astro";
 import Logo from "./Logo.astro";
@@ -14,6 +16,8 @@ interface Props {
 const { locale, t, path = "" } = Astro.props;
 const year = new Date().getFullYear();
 const home = localeHome(locale);
+// R690
+const legal = legalFor(locale);
 ---
 
 <footer class="border-t border-base-300 bg-base-200 px-4 py-12 text-sm sm:px-6">
@@ -33,7 +37,13 @@ const home = localeHome(locale);
       <li><a class="hover:text-base-content" href={`mailto:${contactEmail}`}>{contactEmail}</a></li>
     </ul>
   </div>
-  <div class="mx-auto mt-12 flex max-w-6xl flex-col gap-4 border-t border-base-300 pt-6 sm:flex-row sm:items-center sm:justify-between">
+  <!-- R690: the legal pages -->
+  <nav class="mx-auto mt-10 max-w-6xl" aria-label={legal.footerHeading}>
+    <ul class="flex flex-wrap gap-x-6 gap-y-2 text-base-content/60">
+      {legalDocKeys.map((key) => <li><a class="hover:text-base-content" href={legalPath(locale, key)}>{legal.labels[key]}</a></li>)}
+    </ul>
+  </nav>
+  <div class="mx-auto mt-8 flex max-w-6xl flex-col gap-4 border-t border-base-300 pt-6 sm:flex-row sm:items-center sm:justify-between">
     <p class="text-base-content/50">© {year} {brandName}. {t.footer.rights}</p>
     <LanguageLinks locale={locale} path={path} label={t.nav.language} variant="names" />
   </div>

@@ -1,6 +1,8 @@
 import type { Locale } from "./locales";
 
-// R340: the privacy policy and terms every tenant's site publishes. Template
+// R340: the privacy policy and terms every tenant's site publishes. The privacy
+// policy says what the platform's End Customer Privacy Notice says (R690,
+// apps/marketing/src/i18n/legal), with the business's name filled in. Template
 // text with {salon} filled in per tenant — a starting point that a lawyer
 // should review before launch, not legal advice. Georgian law applies (the
 // Law on Personal Data Protection; the Personal Data Protection Service is the
@@ -18,7 +20,7 @@ export interface LegalText {
   sections: LegalSection[];
 }
 
-const UPDATED = { en: "November 2026", ka: "2026 წლის ნოემბერი", ru: "ноябрь 2026 г." };
+const UPDATED = { en: "December 2026", ka: "2026 წლის დეკემბერი", ru: "декабрь 2026 г." };
 
 export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
   en: {
@@ -26,49 +28,61 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
       title: "Privacy policy",
       updated: UPDATED.en,
       intro:
-        "This policy explains how {salon} uses the personal information you give when you book online. The booking site is run for {salon} by a booking-software provider, which handles the information only on {salon}'s behalf.",
+        "This policy explains how {salon} uses the personal information you give when you book online. The booking site is provided to {salon} by Book-it (book-it.ge), which handles your information only on {salon}'s behalf.",
       sections: [
         {
-          heading: "What we collect",
+          heading: "Who is responsible",
           paragraphs: [
-            "Your name and phone number. Your phone number is confirmed with a one-time code, so that only you can book and manage bookings in your name.",
-            "For a visit at your address (where the business offers one), that address and any note you add for the professional — used only to get there.",
-            "The details of your booking: the services, the specialist, the branch, the date and time, and the price.",
-            "What's needed to run the site safely: your IP address, used to stop abuse such as automated booking attempts, and small amounts of data kept in your browser — your language choice, and your progress through a booking so it isn't lost if you switch language.",
-            "We don't ask for your email address, and we don't use advertising or tracking cookies.",
+            "{salon} is responsible for your information and decides how it is used. Its contact details are on this site.",
+            "The booking site is provided by Book-it, run by Besarioni Gadelia, an individual entrepreneur in Georgia (identification code 01017049611, Lubliana Street 44, Tbilisi, Georgia, contact@book-it.ge). Book-it handles your information only on {salon}'s behalf and never for its own purposes.",
           ],
         },
         {
-          heading: "Why we use it",
+          heading: "What we collect",
           paragraphs: [
-            "To make, change and cancel your booking, to send you your booking link and a reminder before your visit by SMS, and to let {salon} prepare for your visit. This is necessary to provide the booking you asked for.",
-            "To show {salon}'s staff whether your recent visits there were attended or missed, so they can confirm a booking with you by phone. This record is worked out from your past bookings at {salon} only and is never shared with any other business.",
-            "To keep the service secure and working — for example limiting repeated requests and investigating errors. This is in our legitimate interest and yours.",
+            "Your name and phone number, to make the booking in your name. Your number is confirmed with a one-time code sent by SMS, so only you can book and manage bookings under it.",
+            "For a visit at your address (where {salon} offers one): the address and any note for the specialist, used only to get to you.",
+            "The booking: services, specialist, branch, date and time, price, and whether you came, missed it or cancelled.",
+            "Notes {salon}'s staff add to your booking, so they can prepare for your visit, and whether {salon} has stopped your number from booking online, with its reason. You can still book by contacting {salon}.",
+            "Your IP address, to block abuse such as automated booking attempts. We don't ask for your email address, and the site uses no advertising or tracking cookies and no analytics. Your language comes from the page address; your progress through a booking stays in your browser until you close the tab.",
+          ],
+        },
+        {
+          heading: "How we use it",
+          paragraphs: [
+            "To make, change and cancel your booking, and to send you by SMS the one-time code, your private booking link and a reminder before your visit. This is needed to provide the booking you asked for.",
+            "To tell {salon}'s staff about your booking: they get an alert on their phone or computer with your first name, the services and the time, never your phone number or address.",
+            "To show {salon}'s staff whether your recent visits there were attended or missed, so they can confirm a booking with you. This is worked out only from your past bookings at {salon} and is never shared with any other business.",
+            "To keep the service secure and working, for example by limiting repeated requests and investigating errors. This is in {salon}'s and your legitimate interest. Your information is never sold and never used for advertising.",
           ],
         },
         {
           heading: "Who sees it",
           paragraphs: [
-            "{salon} and its staff, to serve you.",
-            "The booking-software provider and the services it relies on to run the site — hosting, database, SMS delivery and error monitoring — only as needed to provide the service. Your information is never sold, and is not used for advertising.",
+            "{salon} and its staff; a specialist sees only their own bookings.",
+            "Book-it and the providers it uses, each only as its job needs: hosting and database (Render, Vercel and Neon, with data stored in the European Union, in Germany), network protection (Cloudflare), SMS delivery (uBill, Georgia), error reports with links removed (Sentry, European Union), and the push services that deliver encrypted alerts to staff devices (Google, Apple, Mozilla, United States). Authorities, when the law requires it.",
           ],
         },
         {
           heading: "How long we keep it",
           paragraphs: [
-            "Booking details are kept for as long as {salon} needs them to provide your booking and keep its business records, and as long as the law requires. Security data such as request counts is kept only briefly.",
+            "Two years after a booking's date, your name, phone number, address and any notes are removed from it; what remains (the date, the services and the price) can no longer identify you.",
+            "If {salon} closes its account, all of its booking details are erased 30 days later.",
+            "Security data such as request counts is kept only for minutes to hours.",
           ],
         },
         {
           heading: "Your rights",
           paragraphs: [
-            "You can ask {salon} to see the information held about you, to correct it, or to delete it, and you can object to how it is used. Contact {salon} using the details on this site.",
+            "You can ask {salon} what information it holds about you, for a copy, to correct it or to delete it, and you can object to how it is used. Contact {salon} using the details on this site, or write to contact@book-it.ge and we will pass your request on.",
             "If you think your information has been mishandled, you can complain to the Personal Data Protection Service of Georgia.",
           ],
         },
         {
           heading: "Changes",
-          paragraphs: ["If this policy changes, the new version will be published on this page with its date."],
+          paragraphs: [
+            "If this policy changes, the new version will be published on this page with its date.",
+          ],
         },
       ],
     },
@@ -124,49 +138,61 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
       title: "კონფიდენციალურობის პოლიტიკა",
       updated: UPDATED.ka,
       intro:
-        "ეს პოლიტიკა განმარტავს, როგორ იყენებს {salon} პერსონალურ ინფორმაციას, რომელსაც ონლაინ ჯავშნისას გვაწვდით. ჯავშნის საიტს {salon}-ისთვის მართავს დაჯავშნის პროგრამის მომწოდებელი, რომელიც ინფორმაციას მხოლოდ {salon}-ის სახელით ამუშავებს.",
+        "ეს პოლიტიკა განმარტავს, როგორ იყენებს {salon} პერსონალურ ინფორმაციას, რომელსაც ონლაინ ჯავშნისას გვაწვდით. ჯავშნის საიტს {salon}-ს აწვდის Book-it (book-it.ge), რომელიც თქვენს ინფორმაციას მხოლოდ {salon}-ის სახელით ამუშავებს.",
       sections: [
+        {
+          heading: "ვინ არის პასუხისმგებელი",
+          paragraphs: [
+            "თქვენს ინფორმაციაზე პასუხისმგებელია {salon} და ის წყვეტს, როგორ გამოიყენება იგი. მისი საკონტაქტო მონაცემები ამ საიტზეა მითითებული.",
+            "ჯავშნის საიტს აწვდის Book-it, რომელსაც მართავს ბესარიონ გადელია, ინდივიდუალური მეწარმე საქართველოში (საიდენტიფიკაციო კოდი 01017049611, ლუბლიანას ქუჩა 44, თბილისი, საქართველო, contact@book-it.ge). Book-it თქვენს ინფორმაციას მხოლოდ {salon}-ის სახელით ამუშავებს და არასდროს — საკუთარი მიზნებისთვის.",
+          ],
+        },
         {
           heading: "რას ვაგროვებთ",
           paragraphs: [
-            "თქვენს სახელსა და ტელეფონის ნომერს. ნომერი დასტურდება ერთჯერადი კოდით, რათა თქვენი სახელით დაჯავშნა და ჯავშნის მართვა მხოლოდ თქვენ შეგეძლოთ.",
-            "თქვენს მისამართზე ვიზიტისას (თუ ბიზნესი ასეთს სთავაზობს) — ამ მისამართს და სპეციალისტისთვის დატოვებულ შენიშვნას, მხოლოდ თქვენამდე მისასვლელად.",
-            "ჯავშნის დეტალებს: სერვისებს, სპეციალისტს, ფილიალს, თარიღს, დროსა და ფასს.",
-            "საიტის უსაფრთხოდ მუშაობისთვის საჭირო მონაცემებს: თქვენს IP მისამართს — ბოროტად გამოყენების, მაგალითად ავტომატური ჯავშნის მცდელობების, შესაჩერებლად — და მცირე მონაცემებს თქვენს ბრაუზერში: არჩეულ ენას და ჯავშნის პროცესს, რომ ენის შეცვლისას არ დაიკარგოს.",
-            "ელფოსტის მისამართს არ ვითხოვთ და სარეკლამო ან თვალთვალის ქუქი-ფაილებს არ ვიყენებთ.",
+            "თქვენს სახელსა და ტელეფონის ნომერს, ჯავშნის თქვენს სახელზე გასაფორმებლად. ნომერი დასტურდება SMS-ით გამოგზავნილი ერთჯერადი კოდით, რათა ამ ნომრით დაჯავშნა და ჯავშნების მართვა მხოლოდ თქვენ შეგეძლოთ.",
+            "თქვენს მისამართზე ვიზიტისას (თუ {salon} ამას სთავაზობს): მისამართს და სპეციალისტისთვის დატოვებულ შენიშვნას — მხოლოდ თქვენამდე მისასვლელად.",
+            "ჯავშანს: სერვისებს, სპეციალისტს, ფილიალს, თარიღსა და დროს, ფასს და იმას, მოხვედით, გამოტოვეთ თუ გააუქმეთ.",
+            "შენიშვნებს, რომლებსაც {salon}-ის თანამშრომლები თქვენს ჯავშანს ურთავენ, რომ ვიზიტისთვის მოემზადონ, და ინფორმაციას, შეზღუდა თუ არა {salon}-მა თქვენი ნომრით ონლაინ დაჯავშნა, მიზეზთან ერთად. დაჯავშნა მაინც შეგიძლიათ {salon}-თან უშუალოდ დაკავშირებით.",
+            "თქვენს IP მისამართს, ბოროტად გამოყენების, მაგალითად ავტომატური დაჯავშნის მცდელობების, შესაჩერებლად. ელფოსტის მისამართს არ ვითხოვთ, საიტი კი არ იყენებს სარეკლამო ან სათვალთვალო ქუქი-ფაილებსა და ანალიტიკას. ენა გვერდის მისამართით განისაზღვრება; ჯავშნის პროცესი თქვენს ბრაუზერში ინახება ჩანართის დახურვამდე.",
           ],
         },
         {
           heading: "რისთვის ვიყენებთ",
           paragraphs: [
-            "ჯავშნის გასაკეთებლად, შესაცვლელად და გასაუქმებლად, ჯავშნის ბმულისა და ვიზიტის წინ შეხსენების SMS-ით გამოსაგზავნად და იმისთვის, რომ {salon} თქვენი ვიზიტისთვის მოემზადოს. ეს აუცილებელია თქვენ მიერ მოთხოვნილი ჯავშნის შესასრულებლად.",
-            "იმისთვის, რომ {salon}-ის თანამშრომლებმა დაინახონ, მობრძანდით თუ არა ბოლო ვიზიტებზე, და შეძლონ ჯავშნის ტელეფონით დადასტურება. ეს ჩანაწერი დგება მხოლოდ {salon}-ში თქვენი წინა ჯავშნებიდან და არასოდეს გადაეცემა სხვა ბიზნესს.",
-            "სერვისის უსაფრთხოებისა და გამართული მუშაობისთვის — მაგალითად, განმეორებითი მოთხოვნების შეზღუდვისა და შეცდომების გამოძიებისთვის. ეს ჩვენს და თქვენს კანონიერ ინტერესშია.",
+            "ჯავშნის გასაფორმებლად, შესაცვლელად და გასაუქმებლად, ასევე SMS-ით ერთჯერადი კოდის, თქვენი პირადი ჯავშნის ბმულისა და ვიზიტამდე შეხსენების გამოსაგზავნად. ეს საჭიროა თქვენ მიერ მოთხოვნილი ჯავშნის უზრუნველსაყოფად.",
+            "{salon}-ის თანამშრომლებისთვის თქვენი ჯავშნის შესატყობინებლად: ისინი ტელეფონზე ან კომპიუტერზე იღებენ შეტყობინებას თქვენი სახელით, სერვისებითა და დროით — არასდროს თქვენი ტელეფონის ნომრით ან მისამართით.",
+            "{salon}-ის თანამშრომლებისთვის იმის საჩვენებლად, ბოლოს მოხვედით თუ გამოტოვეთ ვიზიტები, რომ ჯავშანი თქვენთან დააზუსტონ. ეს გამოითვლება მხოლოდ {salon}-ში თქვენი წარსული ჯავშნებიდან და არასდროს გადაეცემა სხვა ბიზნესს.",
+            "მომსახურების უსაფრთხოებისა და გამართული მუშაობისთვის, მაგალითად განმეორებითი მოთხოვნების შეზღუდვითა და შეცდომების გამოკვლევით. ეს {salon}-ისა და თქვენი კანონიერი ინტერესია. თქვენს ინფორმაციას არასდროს ვყიდით და არასდროს ვიყენებთ რეკლამისთვის.",
           ],
         },
         {
           heading: "ვინ ხედავს",
           paragraphs: [
-            "{salon} და მისი თანამშრომლები — თქვენი მომსახურებისთვის.",
-            "დაჯავშნის პროგრამის მომწოდებელი და ის სერვისები, რომლებსაც საიტის მუშაობისთვის იყენებს — ჰოსტინგი, მონაცემთა ბაზა, SMS-ის მიწოდება და შეცდომების მონიტორინგი — მხოლოდ იმდენად, რამდენადაც სერვისის მისაწოდებლად არის საჭირო. თქვენი ინფორმაცია არასოდეს იყიდება და რეკლამისთვის არ გამოიყენება.",
+            "{salon} და მისი თანამშრომლები; სპეციალისტი მხოლოდ საკუთარ ჯავშნებს ხედავს.",
+            "Book-it და მომწოდებლები, რომლებსაც ის იყენებს, თითოეული მხოლოდ იმდენად, რამდენადაც მის ამოცანას სჭირდება: ჰოსტინგი და მონაცემთა ბაზა (Render, Vercel და Neon; მონაცემები ინახება ევროკავშირში, გერმანიაში), ქსელის დაცვა (Cloudflare), SMS-ის მიწოდება (uBill, საქართველო), შეცდომების ანგარიშები ბმულების გარეშე (Sentry, ევროკავშირი) და push-სერვისები, რომლებიც დაშიფრულ შეტყობინებებს აწვდიან თანამშრომლების მოწყობილობებს (Google, Apple, Mozilla, აშშ). სახელმწიფო ორგანოები, როცა ამას კანონი მოითხოვს.",
           ],
         },
         {
           heading: "რამდენ ხანს ვინახავთ",
           paragraphs: [
-            "ჯავშნის დეტალები ინახება იმდენ ხანს, რამდენიც {salon}-ს სჭირდება თქვენი ჯავშნის შესასრულებლად და ბიზნეს-ჩანაწერებისთვის, და იმდენ ხანს, რამდენსაც კანონი მოითხოვს. უსაფრთხოების მონაცემები, როგორიცაა მოთხოვნების რაოდენობა, მხოლოდ მოკლე ხნით ინახება.",
+            "ჯავშნის თარიღიდან ორი წლის შემდეგ ჯავშნიდან იშლება თქვენი სახელი, ტელეფონის ნომერი, მისამართი და შენიშვნები; რაც რჩება (თარიღი, სერვისები და ფასი), თქვენს ვინაობას ვეღარ ავლენს.",
+            "თუ {salon} თავის ანგარიშს დახურავს, მისი ყველა ჯავშნის დეტალი 30 დღის შემდეგ სამუდამოდ წაიშლება.",
+            "უსაფრთხოების მონაცემები, როგორიცაა მოთხოვნების მთვლელები, ინახება მხოლოდ წუთებიდან საათებამდე.",
           ],
         },
         {
           heading: "თქვენი უფლებები",
           paragraphs: [
-            "შეგიძლიათ მოსთხოვოთ {salon}-ს თქვენ შესახებ არსებული ინფორმაციის ნახვა, შესწორება ან წაშლა და გააპროტესტოთ მისი გამოყენება. დაუკავშირდით {salon}-ს ამ საიტზე მითითებული საკონტაქტო მონაცემებით.",
-            "თუ ფიქრობთ, რომ თქვენი ინფორმაცია არასათანადოდ დამუშავდა, შეგიძლიათ მიმართოთ საქართველოს პერსონალურ მონაცემთა დაცვის სამსახურს.",
+            "შეგიძლიათ {salon}-ს მოსთხოვოთ ინფორმაცია იმის შესახებ, თუ რა მონაცემებს ინახავს თქვენზე, მათი ასლი, შესწორება ან წაშლა, ასევე შეგიძლიათ გააპროტესტოთ მათი გამოყენება. დაუკავშირდით {salon}-ს ამ საიტზე მითითებული საკონტაქტო მონაცემებით ან მოგვწერეთ contact@book-it.ge-ზე და თქვენს მოთხოვნას გადავცემთ.",
+            "თუ ფიქრობთ, რომ თქვენი ინფორმაცია არასათანადოდ მუშავდება, შეგიძლიათ მიმართოთ საქართველოს პერსონალურ მონაცემთა დაცვის სამსახურს.",
           ],
         },
         {
           heading: "ცვლილებები",
-          paragraphs: ["თუ ეს პოლიტიკა შეიცვლება, ახალი ვერსია თარიღით ამავე გვერდზე გამოქვეყნდება."],
+          paragraphs: [
+            "თუ ეს პოლიტიკა შეიცვლება, ახალი ვერსია ამ გვერდზე თარიღთან ერთად გამოქვეყნდება.",
+          ],
         },
       ],
     },
@@ -224,49 +250,61 @@ export const LEGAL: Record<Locale, { privacy: LegalText; terms: LegalText }> = {
       title: "Политика конфиденциальности",
       updated: UPDATED.ru,
       intro:
-        "Эта политика объясняет, как {salon} использует персональные данные, которые вы указываете при онлайн-записи. Сайт записи работает на программе стороннего поставщика, который обрабатывает данные только по поручению бизнеса — {salon}.",
+        "Эта политика объясняет, как {salon} использует персональную информацию, которую вы указываете при онлайн-записи. Сайт записи предоставляет {salon} сервис Book-it (book-it.ge), который обрабатывает вашу информацию только от имени {salon}.",
       sections: [
+        {
+          heading: "Кто отвечает",
+          paragraphs: [
+            "За вашу информацию отвечает {salon}: компания решает, как она используется. Контакты компании указаны на этом сайте.",
+            "Сайт записи предоставляет сервис Book-it, которым управляет Бесарион Гаделия, индивидуальный предприниматель в Грузии (идентификационный код 01017049611, ул. Любляна, 44, Тбилиси, Грузия, contact@book-it.ge). Book-it обрабатывает вашу информацию только от имени {salon} и никогда — в собственных целях.",
+          ],
+        },
         {
           heading: "Что мы собираем",
           paragraphs: [
-            "Ваше имя и номер телефона. Номер подтверждается одноразовым кодом, чтобы записываться и управлять записями от вашего имени могли только вы.",
-            "Для визита по вашему адресу (если бизнес его предлагает) — этот адрес и заметку для специалиста, только чтобы до вас добраться.",
-            "Данные записи: услуги, специалиста, филиал, дату и время, цену.",
-            "То, что нужно для безопасной работы сайта: ваш IP-адрес — чтобы пресекать злоупотребления, например автоматические попытки записи, — и немного данных в вашем браузере: выбранный язык и ход записи, чтобы он не терялся при смене языка.",
-            "Мы не спрашиваем адрес электронной почты и не используем рекламные и отслеживающие cookie.",
+            "Ваше имя и номер телефона, чтобы оформить запись на ваше имя. Номер подтверждается одноразовым кодом в SMS, чтобы записываться и управлять записями на этот номер могли только вы.",
+            "При визите по вашему адресу (если {salon} его предлагает): адрес и заметку для специалиста — только чтобы добраться до вас.",
+            "Запись: услуги, специалист, филиал, дата и время, цена, а также пришли ли вы, пропустили ли визит или отменили его.",
+            "Заметки, которые сотрудники {salon} добавляют к вашей записи, чтобы подготовиться к визиту, а также закрыта ли для вашего номера онлайн-запись в компании, и причину. Записаться можно, связавшись с {salon} напрямую.",
+            "Ваш IP-адрес, чтобы останавливать злоупотребления, например автоматические попытки записи. Мы не запрашиваем ваш email, а сайт не использует рекламные или отслеживающие cookie и аналитику. Язык определяется адресом страницы; ход записи хранится в вашем браузере до закрытия вкладки.",
           ],
         },
         {
-          heading: "Зачем мы их используем",
+          heading: "Как мы её используем",
           paragraphs: [
-            "Чтобы оформить, изменить и отменить запись, отправить вам по SMS ссылку на запись и напоминание перед визитом и чтобы {salon} мог подготовиться к вашему визиту. Это необходимо для выполнения записи, о которой вы попросили.",
-            "Чтобы сотрудники видели, приходили ли вы на свои последние визиты сюда, и могли подтвердить запись по телефону. Эти сведения вычисляются только по вашим прошлым записям здесь и никогда не передаются другим бизнесам.",
-            "Чтобы сервис оставался безопасным и работал — например, ограничивать повторяющиеся запросы и разбирать ошибки. Это отвечает нашим и вашим законным интересам.",
+            "Чтобы оформить, изменить и отменить запись, а также отправить вам по SMS одноразовый код, личную ссылку на запись и напоминание перед визитом. Это нужно, чтобы выполнить запрошенную вами запись.",
+            "Чтобы сообщить сотрудникам {salon} о вашей записи: они получают уведомление на телефон или компьютер с вашим именем, услугами и временем — никогда с номером телефона или адресом.",
+            "Чтобы показать сотрудникам {salon}, приходили ли вы на последние визиты или пропускали их, — так они могут уточнить запись у вас. Это рассчитывается только по вашим прошлым записям в {salon} и никогда не передаётся другим компаниям.",
+            "Для безопасности и исправной работы сервиса, например ограничения повторных запросов и разбора ошибок. Это законный интерес {salon} и ваш. Ваша информация никогда не продаётся и не используется для рекламы.",
           ],
         },
         {
-          heading: "Кто их видит",
+          heading: "Кто её видит",
           paragraphs: [
-            "{salon} и его сотрудники — чтобы вас обслужить.",
-            "Поставщик программы для записи и сервисы, на которых работает сайт, — хостинг, база данных, доставка SMS и отслеживание ошибок — только в той мере, в какой это нужно для работы сервиса. Ваши данные никогда не продаются и не используются для рекламы.",
+            "{salon} и сотрудники компании; специалист видит только свои записи.",
+            "Book-it и поставщики, услугами которых он пользуется, — каждый только в той мере, в какой это нужно для его задачи: хостинг и база данных (Render, Vercel и Neon; данные хранятся в Европейском союзе, в Германии), защита сети (Cloudflare), доставка SMS (uBill, Грузия), отчёты об ошибках без ссылок (Sentry, Европейский союз) и push-сервисы, которые доставляют зашифрованные уведомления на устройства сотрудников (Google, Apple, Mozilla, США). Государственные органы, если этого требует закон.",
           ],
         },
         {
           heading: "Как долго мы их храним",
           paragraphs: [
-            "Данные записи хранятся столько, сколько они нужны для вашей записи и для учёта, и столько, сколько требует закон. Данные безопасности, например счётчики запросов, хранятся недолго.",
+            "Через два года после даты записи из неё удаляются ваше имя, номер телефона, адрес и заметки; то, что остаётся (дата, услуги и цена), уже не позволяет вас узнать.",
+            "Если {salon} закроет свой аккаунт, все данные записей компании будут безвозвратно удалены через 30 дней.",
+            "Данные безопасности, например счётчики запросов, хранятся только от минут до часов.",
           ],
         },
         {
           heading: "Ваши права",
           paragraphs: [
-            "Вы можете попросить показать хранящиеся о вас данные, исправить или удалить их, а также возразить против их использования. Свяжитесь с нами по контактам на этом сайте.",
-            "Если вы считаете, что с вашими данными обошлись неправильно, вы можете подать жалобу в Службу защиты персональных данных Грузии.",
+            "Вы можете узнать у {salon}, какую информацию о вас хранит компания, получить её копию, исправить или удалить её, а также возразить против её использования. Свяжитесь с {salon} по контактам на этом сайте или напишите на contact@book-it.ge, и мы передадим ваш запрос.",
+            "Если вы считаете, что с вашей информацией обошлись ненадлежащим образом, вы можете подать жалобу в Службу защиты персональных данных Грузии.",
           ],
         },
         {
           heading: "Изменения",
-          paragraphs: ["Если политика изменится, новая версия будет опубликована на этой странице с датой."],
+          paragraphs: [
+            "Если эта политика изменится, новая версия будет опубликована на этой странице с указанием даты.",
+          ],
         },
       ],
     },

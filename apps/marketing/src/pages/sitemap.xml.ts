@@ -1,11 +1,12 @@
 import type { APIRoute } from "astro";
 import { BLOCK_SEARCH_ENGINES } from "astro:env/server";
 import { locales, localeHome, messagesFor } from "../i18n";
+import { legalPaths } from "../lib/legal";
 
 export const GET: APIRoute = ({ site }) => {
   const url = (path: string) => new URL(path, site).href;
-  // The pages worth finding: the home page and the contact page (R580), in every language.
-  const pages = ["", "contact/"];
+  // The pages worth finding: the home page, the contact page (R580) and the legal pages (R690), in every language.
+  const pages = ["", "contact/", ...Object.values(legalPaths)];
   const alternates = (page: string) =>
     locales.map((l) => `<xhtml:link rel="alternate" hreflang="${messagesFor(l).htmlLang}" href="${url(localeHome(l) + page)}"/>`).join("");
   const entries = BLOCK_SEARCH_ENGINES

@@ -9,6 +9,7 @@ import {
   tenantDateString,
   tenantTimeString,
 } from "../lib/tenantTime.js";
+import { customerName } from "../lib/customerName.js";
 
 interface BookingsMonthGridProps {
   /** First and last day drawn — whole Monday-to-Sunday weeks around the month. */
@@ -87,7 +88,7 @@ export function BookingsMonthGrid({ from, to, month, appointments, timezone, onS
                 {held.slice(0, SHOWN).map((appointment) => (
                   <span key={appointment.id} className="hidden w-full truncate text-xs md:block">
                     <span className="font-semibold tabular-nums">{tenantTimeString(appointment.startAt, timezone)}</span>{" "}
-                    {appointment.userName}
+                    {customerName(appointment, t)}
                   </span>
                 ))}
                 {held.length > SHOWN && (
