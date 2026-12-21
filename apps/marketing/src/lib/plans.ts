@@ -58,4 +58,15 @@ async function fetchPlans(): Promise<SubscriptionPlan[]> {
 let loaded: Promise<MarketingPlan[]> | undefined;
 
 /** The offered plans in page order, fetched once per build (both languages share it). */
-export const loadPlans = (): Promise<MarketingPlan[]> => (loaded ??= fetchPlans().then((plans) => plans.map(toMarketingPlan)));
+export const loadPlans = (): Promise<MarketingPlan[]> =>
+  (loaded ??= fetchPlans()
+    .then((plans) => plans.map(toMarketingPlan))
+    .catch((error: unknown) => {
+      // Forget the failure so the next request asks again.
+      loaded = undefined;
+      // `pnpm dev` starts this site before the API is listening: in dev only,
+      // show the starting plans until it answers. A build still fails.
+      if (!import.meta.env.DEV) throw error;
+      console.warn(`[plans] the API didn't answer (${String(error)}) — showing R470's starting plans until it does`);
+      return STARTING_PLANS.map(toMarketingPlan);
+    }));
