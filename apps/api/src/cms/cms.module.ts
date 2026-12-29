@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { BillingModule } from "../billing/billing.module.js";
 import { BookingModule } from "../booking/booking.module.js";
 import { NotificationModule } from "../notifications/notification.module.js";
+import { TranslationModule } from "../translation/translation.module.js";
 import { TenantController } from "./tenant.controller.js";
 import { ServicesController } from "./services.controller.js";
 import { LocationsController } from "./locations.controller.js";
@@ -14,12 +15,13 @@ import { BlockedPhonesController } from "./blocked-phones.controller.js";
 import { OnboardingController } from "./onboarding.controller.js";
 import { ServiceCategoriesController } from "./service-categories.controller.js";
 import { PushSubscriptionsController } from "./push-subscriptions.controller.js";
+import { TranslationsController } from "./translations.controller.js";
 import { OnboardingService } from "./onboarding.service.js";
 import { RevalidationService } from "./revalidation.service.js";
 import { DashboardService } from "./dashboard.service.js";
 
 @Module({
-  imports: [BookingModule, BillingModule, NotificationModule],
+  imports: [BookingModule, BillingModule, NotificationModule, TranslationModule],
   controllers: [
     TenantController,
     ServicesController,
@@ -34,6 +36,8 @@ import { DashboardService } from "./dashboard.service.js";
     ServiceCategoriesController,
     // R620
     PushSubscriptionsController,
+    // R700
+    TranslationsController,
   ],
   providers: [RevalidationService, DashboardService, OnboardingService],
 })

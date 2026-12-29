@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
+import type { AutoTranslated } from "@booking/shared-types";
 import { ONBOARDING_STEP_ORDER } from "./onboarding-steps.js";
 
 export class TenantConfigColorsDto {
@@ -16,6 +17,21 @@ const LOCALIZED_MAP = {
   description: "Non-default locales only, keyed by locale code",
 } as const;
 
+// R700
+const AUTO_TRANSLATED_MAP = {
+  type: "object",
+  additionalProperties: {
+    type: "object",
+    properties: {
+      from: { type: "string", nullable: true },
+      auto: { type: "array", items: { type: "string" } },
+    },
+  },
+  example: { name: { from: "en", auto: ["ka"] } },
+  description:
+    "R700: per field, the language it was translated from and the languages whose text a machine wrote and nobody has edited since",
+} as const;
+
 // R170: the whole of a tenant's editorial control over the public site
 
 export class TenantConfigCopyDto {
@@ -23,6 +39,7 @@ export class TenantConfigCopyDto {
   @ApiPropertyOptional(LOCALIZED_MAP) titleI18n?: Record<string, string>;
   @ApiPropertyOptional({ description: "Public-site blurb, default locale" }) description?: string;
   @ApiPropertyOptional(LOCALIZED_MAP) descriptionI18n?: Record<string, string>;
+  @ApiPropertyOptional(AUTO_TRANSLATED_MAP) autoTranslated?: AutoTranslated;
 }
 
 export class TenantConfigDto {
@@ -81,6 +98,7 @@ export class LocationDto {
 }
 
 export class LocationSummaryDto extends LocationDto {
+  @ApiProperty(AUTO_TRANSLATED_MAP) autoTranslated!: AutoTranslated;
   @ApiProperty({ type: [String] }) professionalIds!: string[];
   @ApiProperty({ description: "Any appointment ever — when true, only deactivation is allowed (R190)" })
   hasAppointmentHistory!: boolean;
@@ -93,6 +111,7 @@ export class CreateLocationRequestDto {
   @ApiPropertyOptional(LOCALIZED_MAP) addressLineI18n?: Record<string, string>;
   @ApiPropertyOptional({ nullable: true, type: String }) city?: string | null;
   @ApiPropertyOptional(LOCALIZED_MAP) cityI18n?: Record<string, string>;
+  @ApiPropertyOptional(AUTO_TRANSLATED_MAP) autoTranslated?: AutoTranslated;
   @ApiPropertyOptional({ nullable: true, type: String }) phone?: string | null;
   @ApiPropertyOptional({ nullable: true, type: String, example: "41.712000" }) latitude?: string | null;
   @ApiPropertyOptional({ nullable: true, type: String, example: "44.789000" }) longitude?: string | null;
@@ -121,6 +140,7 @@ export class PublicProfessionalDto extends ProfessionalDto {
 }
 
 export class ProfessionalSummaryDto extends ProfessionalDto {
+  @ApiProperty(AUTO_TRANSLATED_MAP) autoTranslated!: AutoTranslated;
   @ApiProperty({ type: [String] }) serviceIds!: string[];
   @ApiProperty({ enum: ["none", "invited", "active"] }) cmsLoginStatus!: "none" | "invited" | "active";
   @ApiProperty({ nullable: true, type: Boolean }) cmsLoginActive!: boolean | null;
@@ -131,6 +151,7 @@ export class ProfessionalSummaryDto extends ProfessionalDto {
 export class CreateProfessionalRequestDto {
   @ApiProperty() name!: string;
   @ApiPropertyOptional(LOCALIZED_MAP) nameI18n?: Record<string, string>;
+  @ApiPropertyOptional(AUTO_TRANSLATED_MAP) autoTranslated?: AutoTranslated;
   @ApiPropertyOptional({ nullable: true, type: String, description: "R180: omitted/null = every location" })
   locationId?: string | null;
   @ApiPropertyOptional({ type: [String] }) serviceIds?: string[];
@@ -139,6 +160,7 @@ export class CreateProfessionalRequestDto {
 export class UpdateProfessionalRequestDto {
   @ApiPropertyOptional() name?: string;
   @ApiPropertyOptional(LOCALIZED_MAP) nameI18n?: Record<string, string>;
+  @ApiPropertyOptional(AUTO_TRANSLATED_MAP) autoTranslated?: AutoTranslated;
   @ApiPropertyOptional({ nullable: true, type: String }) locationId?: string | null;
   @ApiPropertyOptional() isActive?: boolean;
   @ApiPropertyOptional({ type: [String] }) serviceIds?: string[];
@@ -199,12 +221,14 @@ export class ServiceCategoryDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ nullable: true, ...LOCALIZED_MAP }) nameI18n!: Record<string, string> | null;
+  @ApiProperty(AUTO_TRANSLATED_MAP) autoTranslated!: AutoTranslated;
   @ApiProperty({ description: "R510: order of the categories" }) position!: number;
 }
 
 export class CreateServiceCategoryRequestDto {
   @ApiProperty() name!: string;
   @ApiPropertyOptional(LOCALIZED_MAP) nameI18n?: Record<string, string>;
+  @ApiPropertyOptional(AUTO_TRANSLATED_MAP) autoTranslated?: AutoTranslated;
 }
 
 export class UpdateServiceCategoryRequestDto extends PartialType(CreateServiceCategoryRequestDto) {}
@@ -220,6 +244,7 @@ export class ReorderServicesRequestDto {
 }
 
 export class ServiceSummaryDto extends ServiceDto {
+  @ApiProperty(AUTO_TRANSLATED_MAP) autoTranslated!: AutoTranslated;
   @ApiProperty({ type: [String] }) professionalIds!: string[];
   @ApiProperty({ description: "Any appointment ever — when true, only deactivation is allowed (R70)" })
   hasAppointmentHistory!: boolean;
@@ -230,6 +255,7 @@ export class CreateServiceRequestDto {
   @ApiPropertyOptional(LOCALIZED_MAP) nameI18n?: Record<string, string>;
   @ApiPropertyOptional({ nullable: true, type: String }) description?: string | null;
   @ApiPropertyOptional(LOCALIZED_MAP) descriptionI18n?: Record<string, string>;
+  @ApiPropertyOptional(AUTO_TRANSLATED_MAP) autoTranslated?: AutoTranslated;
   @ApiProperty({ minimum: 1, description: "Positive whole number of minutes" }) durationMinutes!: number;
   @ApiProperty({ example: "45.00", description: "Positive decimal, in GEL" }) price!: string;
   @ApiPropertyOptional({ description: "R520: price is a starting price" }) priceFrom?: boolean;
@@ -876,4 +902,22 @@ export class DeleteAccountRequestDto {
 
 export class AccountDeletionResponseDto {
   @ApiProperty({ description: "When the account is erased for good unless restored first (ISO)" }) eraseAt!: string;
+}
+
+// R700
+export class TranslateRequestDto {
+  @ApiProperty() text!: string;
+  @ApiProperty({ enum: ["text", "name"], description: '"name" = a person: spelled in the other alphabet, not translated' })
+  kind!: "text" | "name";
+  @ApiProperty({ enum: ["en", "ka", "ru"], description: "The language the text is in" }) from!: string;
+  @ApiProperty({ type: [String] }) to!: string[];
+}
+
+export class TranslateResponseDto {
+  @ApiProperty({ ...LOCALIZED_MAP, description: "By locale; one that couldn't be translated is missing" })
+  translations!: Record<string, string>;
+}
+
+export class TranslationConfigResponseDto {
+  @ApiProperty({ description: "Whether texts can be translated; people's names always can" }) available!: boolean;
 }

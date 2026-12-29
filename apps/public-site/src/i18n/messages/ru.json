@@ -20,6 +20,8 @@
     "minutes": "В среднем {count} мин",
     "book": "Записаться",
     "bookService": "Записаться",
+    "viewMore": "Подробнее",
+    "viewLess": "Свернуть",
     "selectAndBook": "Записаться · выбрано: {count}",
     "defaultTitle": "Запись в {name}",
     "defaultDescription": "Смотрите свободное время и записывайтесь онлайн в {name}.",
@@ -82,7 +84,7 @@
       "calendar": "Показать календарь",
       "previousMonth": "Предыдущий месяц",
       "nextMonth": "Следующий месяц",
-      "closed": "Закрыто"
+      "closed": "Недоступно"
     },
     "details": {
       "heading": "Ваши данные",

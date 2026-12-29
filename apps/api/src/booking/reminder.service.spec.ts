@@ -27,6 +27,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
 interface Setup {
   rows?: ReturnType<typeof row>[];
   hoursBefore?: number;
+  cutoffHours?: number;
   blocked?: string[];
   claimed?: number;
   delivered?: boolean;
@@ -37,6 +38,7 @@ interface Setup {
 const setup = ({
   rows = [row()],
   hoursBefore = 24,
+  cutoffHours = 0,
   blocked = [],
   claimed = 1,
   delivered = true,
@@ -48,6 +50,7 @@ const setup = ({
       findUniqueOrThrow: jest.fn().mockResolvedValue({
         timezone: "Asia/Tbilisi",
         reminderHoursBefore: hoursBefore,
+        changeCutoffHours: cutoffHours,
         subdomain: "aura",
         customDomain: null,
         domainVerifiedAt: null,
@@ -99,6 +102,19 @@ describe("ReminderService", () => {
     expect(notifications.sendReminder).toHaveBeenCalledWith(
       "+995 555 12 34 56",
       "Reminder: Thu 26 Nov 15:00. Confirm or cancel: https://aura.book-it.ge/m/fresh-token",
+    );
+  });
+
+  // R300: a new business's defaults are a 24 h reminder and a 48 h deadline
+  it.each([
+    [48, "Please confirm"],
+    [24, "Please confirm"],
+    [12, "Confirm or cancel"],
+  ])("with changes closing %i h before, a reminder 24 h before says '%s'", async (cutoffHours, wording) => {
+    const { service, notifications } = setup({ cutoffHours });
+    await service.sendDue(NOW);
+    expect(notifications.sendReminder.mock.calls[0]?.[1]).toBe(
+      `Reminder: Thu 26 Nov 15:00. ${wording}: https://aura.book-it.ge/m/fresh-token`,
     );
   });
 

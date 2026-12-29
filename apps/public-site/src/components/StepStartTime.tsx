@@ -18,6 +18,8 @@ interface StepStartTimeProps {
   /** R250: the visitor's own hold, so a time they're holding stays listed. */
   holdId: string | null;
   timezone: string;
+  /** R280: the first day that can still be booked, given the salon\'s notice. */
+  earliestDate: string;
   /** R290: the last day the salon takes online bookings for. */
   lastDate: string;
   locale: string;
@@ -45,6 +47,7 @@ export function StepStartTime({
   place,
   holdId,
   timezone,
+  earliestDate,
   lastDate,
   locale,
   onPickDate,
@@ -87,6 +90,7 @@ export function StepStartTime({
       <DayPicker
         date={date}
         today={todayInTimezone(timezone)}
+        earliestDate={earliestDate}
         lastDate={lastDate}
         timezone={timezone}
         locale={locale}

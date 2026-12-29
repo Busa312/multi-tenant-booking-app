@@ -14,11 +14,13 @@ import type { BookingDraft } from "./BookingWizard";
 interface StepDateTimeProps {
   draft: BookingDraft;
   timezone: string;
+  /** R280: the first day that can still be booked, given the salon's notice. */
+  earliestDate: string;
   /** R290: the last day the salon takes online bookings for. */
   lastDate: string;
   locale: string;
   onPickDate: (date: string) => void;
-  /** Days the business is closed — greyed out in the day picker. */
+  /** Days with nothing to book (closed, or sooner than the notice) — greyed out in the day picker. */
   isClosed: (date: string) => boolean;
   /** The day shown turned out to have no times at all (the wizard may move on to the next open day). */
   onNoTimes: () => void;
@@ -40,6 +42,7 @@ interface StepDateTimeProps {
 export function StepDateTime({
   draft,
   timezone,
+  earliestDate,
   lastDate,
   locale,
   onPickDate,
@@ -105,6 +108,7 @@ export function StepDateTime({
       <DayPicker
         date={draft.date}
         today={todayInTimezone(timezone)}
+        earliestDate={earliestDate}
         lastDate={lastDate}
         timezone={timezone}
         locale={locale}

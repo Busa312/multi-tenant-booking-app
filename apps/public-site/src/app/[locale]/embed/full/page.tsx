@@ -56,6 +56,7 @@ export default async function EmbedFullPage({
         preselectedServiceIds={data.preselectedServiceIds}
         preselectedLocationId={data.preselectedLocationId}
         timezone={context.tenant.timezone}
+        minNoticeMinutes={context.tenant.minBookingNoticeMinutes}
         maxAdvanceDays={context.tenant.maxBookingAdvanceDays}
         openingHours={data.openingHours}
         customersChooseProfessional={context.tenant.customersChooseProfessional}

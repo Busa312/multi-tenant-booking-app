@@ -1,6 +1,6 @@
 import { groupServices, homeVisitFeeOf, offeredAt, offersHomeVisits } from "./services";
 
-const category = (id: string, position: number) => ({ id, name: id, nameI18n: null, position });
+const category = (id: string, position: number) => ({ id, name: id, nameI18n: null, autoTranslated: {}, position });
 const nails = category("nails", 0);
 const lashes = category("lashes", 1);
 const brows = category("brows", 2);

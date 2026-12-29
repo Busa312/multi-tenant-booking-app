@@ -7,6 +7,7 @@ import { reminderText } from "../notifications/reminder-text.js";
 import { shortManageUrl, tenantSiteOrigin } from "../common/tenant-url.js";
 import { loadBlockedKeys } from "./blocked-phone.service.js";
 import { BookingService } from "./booking.service.js";
+import { isBeforeCutoff } from "./booking-rules.js";
 import { issueToken } from "./magic-link.js";
 import { reminderLookaheadMs, reminderVerdict } from "./reminder-schedule.js";
 
@@ -52,7 +53,14 @@ export class ReminderService {
     const found = await this.prisma.forTenant(async (tx) => {
       const tenant = await tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
-        select: { timezone: true, reminderHoursBefore: true, subdomain: true, customDomain: true, domainVerifiedAt: true },
+        select: {
+          timezone: true,
+          reminderHoursBefore: true,
+          changeCutoffHours: true,
+          subdomain: true,
+          customDomain: true,
+          domainVerifiedAt: true,
+        },
       });
       if (tenant.reminderHoursBefore <= 0) return null;
       const rows: DueRow[] = await tx.appointment.findMany({
@@ -89,7 +97,7 @@ export class ReminderService {
       if (reminderVerdict({ startAt: first.startAt, createdAt }, tenant.reminderHoursBefore, tenant.timezone, now) !== "send") {
         continue;
       }
-      if (await this.remind(tenantId, group, first, tenant.timezone, origin, now)) sent += 1;
+      if (await this.remind(tenantId, group, first, tenant, origin, now)) sent += 1;
     }
     return sent;
   }
@@ -98,7 +106,7 @@ export class ReminderService {
     tenantId: string,
     group: ReminderGroup,
     first: DueRow,
-    timezone: string,
+    rules: { timezone: string; changeCutoffHours: number },
     origin: string,
     now: Date,
   ): Promise<boolean> {
@@ -131,7 +139,8 @@ export class ReminderService {
     // A visit whose link was cleared (the customer cancelled it) stays linkless; nothing to send.
     if (!claim.token) return false;
 
-    const text = reminderText(first.startAt, timezone, shortManageUrl(origin, claim.token));
+    const canCancel = isBeforeCutoff(first.startAt, rules.changeCutoffHours, now);
+    const text = reminderText(first.startAt, rules.timezone, shortManageUrl(origin, claim.token), canCancel);
     if (await this.notifications.sendReminder(first.phoneNumber, text)) return true;
 
     // Not sent: release the claim, so the next pass tries again (until the start).

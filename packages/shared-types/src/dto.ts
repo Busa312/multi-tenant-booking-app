@@ -11,7 +11,7 @@ import type {
   VisitPlace,
 } from "./entities";
 import type { TenantColors } from "./colors";
-import type { LocalizedText } from "./i18n";
+import type { AutoTranslated, LocalizedText } from "./i18n";
 import type { PlanName } from "./plans";
 
 export interface UpdateTenantColorsRequest {
@@ -51,6 +51,8 @@ export interface UpdateTenantCopyRequest {
   titleI18n?: LocalizedText;
   description?: string;
   descriptionI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
 }
 
 /**
@@ -375,6 +377,8 @@ export interface CreateServiceRequest {
   nameI18n?: LocalizedText;
   description?: string | null;
   descriptionI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
   durationMinutes: number;
   price: string;
   /** R520 */
@@ -393,6 +397,8 @@ export interface UpdateServiceRequest {
   nameI18n?: LocalizedText;
   description?: string | null;
   descriptionI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
   durationMinutes?: number;
   price?: string;
   /** R520 */
@@ -412,11 +418,15 @@ export interface UpdateServiceRequest {
 export interface CreateServiceCategoryRequest {
   name: string;
   nameI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
 }
 
 export interface UpdateServiceCategoryRequest {
   name?: string;
   nameI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
 }
 
 /** R510: the full new order — every category's id, first to last. */
@@ -433,6 +443,8 @@ export interface ReorderServicesRequest {
 export interface CreateProfessionalRequest {
   name: string;
   nameI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
   // R180: omitted or null = works at every location
   locationId?: string | null;
   serviceIds?: string[];
@@ -441,6 +453,8 @@ export interface CreateProfessionalRequest {
 export interface UpdateProfessionalRequest {
   name?: string;
   nameI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
   locationId?: string | null;
   isActive?: boolean;
   serviceIds?: string[];
@@ -453,6 +467,8 @@ export interface CreateLocationRequest {
   addressLineI18n?: LocalizedText;
   city?: string | null;
   cityI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
   phone?: string | null;
 
   latitude?: string | null;
@@ -468,6 +484,8 @@ export interface UpdateLocationRequest {
   addressLineI18n?: LocalizedText;
   city?: string | null;
   cityI18n?: LocalizedText;
+  /** R700 */
+  autoTranslated?: AutoTranslated;
   phone?: string | null;
   latitude?: string | null;
   longitude?: string | null;
@@ -984,4 +1002,25 @@ export interface DeletePushSubscriptionRequest {
 /** R620: 409 from saving — this device's subscription belongs to another salon's login; make a fresh one. */
 export interface PushEndpointTakenResponse {
   code: "push_endpoint_taken";
+}
+
+/** R700: a person's name is spelled in the other alphabet; anything else is translated. */
+export type TranslationKind = "text" | "name";
+
+export interface TranslateRequest {
+  text: string;
+  kind: TranslationKind;
+  /** The language the text is in. */
+  from: string;
+  to: string[];
+}
+
+/** By locale; one that couldn't be translated is missing. */
+export interface TranslateResponse {
+  translations: LocalizedText;
+}
+
+export interface TranslationConfigResponse {
+  /** Whether texts can be translated; people's names always can. */
+  available: boolean;
 }

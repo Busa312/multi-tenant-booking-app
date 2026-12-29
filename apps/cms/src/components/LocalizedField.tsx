@@ -1,83 +1,89 @@
-import type { LocalizedText } from "@booking/shared-types";
+import { useState, type ChangeEvent } from "react";
 import { useI18n } from "../i18n/I18nContext.js";
-import { Field, TextInput, Textarea } from "./ui/index.js";
+import { contentLocaleName } from "../lib/contentLocaleName.js";
+import { addsForeignLetters, foreignLetters } from "../lib/contentScript.js";
+import type { LocalizedFieldState } from "../lib/useLocalizedForm.js";
+import { Field, Pill, TextInput, Textarea } from "./ui/index.js";
 
 interface LocalizedFieldProps {
   label: string;
   id: string;
-
-  /** The tenant's content locales; the first is the default, held in `value`. */
-  locales: string[];
-  /** The language being edited — chosen once for the whole form (ContentLocaleSelect). */
-  locale: string;
-
-  value: string;
-  onChange: (value: string) => void;
-
-  i18n: LocalizedText;
-  onI18nChange: (i18n: LocalizedText) => void;
+  /** From the form's `useLocalizedForm`: the text in the language in view. */
+  field: LocalizedFieldState;
   multiline?: boolean;
   placeholder?: string;
-  required?: boolean;
+  hint?: string;
 }
 
 /**
- * R160: one translatable field. The default language edits the plain column;
- * any other edits that language's entry in `i18n`. Which one is shown is the
- * form's choice, not the field's, so every field in a form moves together.
+ * R160: one translatable field, showing the language chosen for the whole form
+ * (ContentLocaleSelect), so every field moves together. R700: automatic text is
+ * marked until the owner changes it, and only the language's own letters can be
+ * typed.
  */
-export function LocalizedField({
-  label,
-  id,
-  locales,
-  locale,
-  value,
-  onChange,
-  i18n,
-  onI18nChange,
-  multiline,
-  placeholder,
-  required,
-}: LocalizedFieldProps) {
+export function LocalizedField({ label, id, field, multiline, placeholder, hint }: LocalizedFieldProps) {
   const { t } = useI18n();
-  const defaultLocale = locales[0] ?? "";
-  const isDefault = locale === defaultLocale || !locales.includes(locale);
+  // The language an edit was just refused in; a switch of language clears it by not matching.
+  const [refusedIn, setRefusedIn] = useState<string | null>(null);
+  const { locale, text } = field;
+  const isTooLong = text.trim().length > field.maxLength;
+  const wrongLetters = refusedIn === locale || foreignLetters(text, locale) > 0;
 
-  const current = isDefault ? value : (i18n[locale] ?? "");
-  // Translating: the original stands in as the placeholder, so the translator
-  // sees what they're translating without switching back.
-  const hint = isDefault ? placeholder : value || placeholder;
-
-  const handleChange = (next: string) => {
-    if (isDefault) {
-      onChange(next);
+  function handleChange(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    const input = event.currentTarget;
+    const next = input.value;
+    if (addsForeignLetters(text, next, locale)) {
+      setRefusedIn(locale);
+      // React puts the old text back and the caret at its end; return it to where the typing was.
+      const caret = Math.max(0, (input.selectionStart ?? next.length) - Math.max(0, next.length - text.length));
+      requestAnimationFrame(() => input.setSelectionRange(caret, caret));
       return;
     }
-    const updated = { ...i18n };
-    if (next === "") {
-      delete updated[locale];
-    } else {
-      updated[locale] = next;
-    }
-    onI18nChange(updated);
+    setRefusedIn(null);
+    field.onChange(next);
+  }
+
+  const control = {
+    id,
+    value: text,
+    onChange: handleChange,
+    onBlur: () => {
+      setRefusedIn(null);
+      field.onBlur();
+    },
+    // The original stands in as the placeholder, so it can be translated without switching back.
+    placeholder: field.original || placeholder,
+    lang: locale,
+    "aria-describedby": wrongLetters ? `${id}-letters` : isTooLong ? `${id}-length` : undefined,
+    "aria-invalid": isTooLong || undefined,
   };
 
   return (
-    <Field label={label} htmlFor={id}>
-      {multiline ? (
-        <Textarea id={id} value={current} onChange={(e) => handleChange(e.target.value)} placeholder={hint} rows={3} />
-      ) : (
-        <TextInput
-          id={id}
-          value={current}
-          onChange={(e) => handleChange(e.target.value)}
-          placeholder={hint}
-          required={required && isDefault}
-          lang={isDefault ? defaultLocale : locale}
-        />
+    <Field
+      label={
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {label}
+          {field.isAuto && <Pill>{t("translation.auto")}</Pill>}
+        </span>
+      }
+      htmlFor={id}
+      hint={hint}
+    >
+      {multiline ? <Textarea {...control} rows={3} /> : <TextInput {...control} />}
+      {wrongLetters && (
+        <p id={`${id}-letters`} className="text-sm font-medium text-warning" role="status">
+          {t(`translation.letters_${locale}`)}
+        </p>
       )}
-      {!isDefault && !current && (
-        <p className="mt-1.5 text-sm text-base-content/70">{t("common.translationFallback", { locale: defaultLocale })}</p>
+      {isTooLong && (
+        <p id={`${id}-length`} className="text-sm font-medium text-warning" role="status">
+          {t("translation.length", { count: text.trim().length, max: field.maxLength })}
+        </p>
+      )}
+      {!field.isMain && !text && field.original && !field.isPending && (
+        <p className="text-sm text-base-content/70">
+          {t("common.translationFallback", { locale: contentLocaleName(field.mainLocale) })}
+        </p>
       )}
     </Field>
   );

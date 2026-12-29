@@ -19,11 +19,12 @@ import { TenantContextService } from "../tenant/tenant-context.service.js";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import { RolesGuard } from "../auth/guards/roles.guard.js";
 import { Roles } from "../auth/decorators/roles.decorator.js";
-import { serializeService } from "../common/serializers.js";
+import { serializeAutoTranslated, serializeService } from "../common/serializers.js";
 import { CreateServiceRequestDto, ReorderServicesRequestDto, ServiceSummaryDto, UpdateServiceRequestDto } from "../common/dto.js";
 import { categoryIdIn, nextServicePosition, SERVICE_ORDER, validateOrder } from "./service-order.js";
 import {
   enabledLocalesOf,
+  validateAutoTranslated,
   validateLocalizedText,
   LOCALIZED_TEXT_MAX,
 } from "../common/i18n-validation.js";
@@ -37,9 +38,13 @@ const SERVICE_SUMMARY_INCLUDE = {
 
 type ServiceWithRelations = Prisma.ServiceGetPayload<{ include: typeof SERVICE_SUMMARY_INCLUDE }>;
 
+/** R700: the fields a machine may have translated. */
+const TRANSLATED_FIELDS = ["name", "description"];
+
 function toSummary(s: ServiceWithRelations): ServiceSummary {
   return {
     ...serializeService(s),
+    autoTranslated: serializeAutoTranslated(s.autoTranslated),
     professionalIds: s.serviceProfessionals.map((sp) => sp.professionalId),
     hasAppointmentHistory: s._count.appointmentServices > 0,
   };
@@ -149,6 +154,7 @@ export class ServicesController {
             locales,
             LOCALIZED_TEXT_MAX,
           ),
+          autoTranslated: validateAutoTranslated(body.autoTranslated, TRANSLATED_FIELDS, locales),
           durationMinutes,
           price,
           serviceProfessionals: {
@@ -170,7 +176,7 @@ export class ServicesController {
   @ApiOkResponse({ type: ServiceSummaryDto })
   async update(@Param("id") id: string, @Body() body: UpdateServiceRequest): Promise<ServiceSummary> {
     const { tenantId } = this.tenantContext.current;
-    const { professionalIds, name, price, durationMinutes, nameI18n, descriptionI18n, categoryId, priceFrom, place, homeVisitFeeApplies, ...rest } =
+    const { professionalIds, name, price, durationMinutes, nameI18n, descriptionI18n, autoTranslated, categoryId, priceFrom, place, homeVisitFeeApplies, ...rest } =
       body;
 
     const data: Prisma.ServiceUncheckedUpdateInput = { ...rest };
@@ -206,8 +212,9 @@ export class ServicesController {
           data.position = await nextServicePosition(tx, tenantId, target);
         }
       }
-      if (nameI18n !== undefined || descriptionI18n !== undefined) {
+      if (nameI18n !== undefined || descriptionI18n !== undefined || autoTranslated !== undefined) {
         const locales = await this.enabledLocales(tx, tenantId);
+        data.autoTranslated = validateAutoTranslated(autoTranslated, TRANSLATED_FIELDS, locales);
         if (nameI18n !== undefined) {
           data.nameI18n = validateLocalizedText(nameI18n, "nameI18n", locales);
         }

@@ -12,7 +12,7 @@ interface MonthCalendarProps {
   lastDate: string;
   locale: string;
   onPick: (date: string) => void;
-  /** Days the business is closed — greyed out and struck through, not pickable. */
+  /** Days with nothing to book (closed, or sooner than the notice) — greyed out and struck through, not pickable. */
   isClosed?: (date: string) => boolean;
   t: Translate;
 }

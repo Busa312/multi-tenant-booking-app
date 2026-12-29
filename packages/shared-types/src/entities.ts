@@ -5,7 +5,7 @@ export type TenantUserRole = "owner" | "professional";
 export type AppointmentStatus = "booked" | "cancelled" | "completed" | "no_show";
 
 import type { TenantColors } from "./colors";
-import type { LocalizedText } from "./i18n";
+import type { AutoTranslated, LocalizedText } from "./i18n";
 
 export interface Tenant {
   id: string;
@@ -46,6 +46,8 @@ export interface TenantConfig {
     titleI18n?: LocalizedText;
     description?: string;
     descriptionI18n?: LocalizedText;
+    // R700
+    autoTranslated?: AutoTranslated;
   };
   // R80: the tenant's public-facing content locales
 
@@ -71,6 +73,8 @@ export interface Location {
 }
 
 export interface LocationSummary extends Location {
+  // R700
+  autoTranslated: AutoTranslated;
   professionalIds: string[];
   // R190: any appointment ever (not just upcoming)
 
@@ -101,6 +105,8 @@ export interface PublicProfessional extends Professional {
 export type CmsLoginStatus = "none" | "invited" | "active";
 
 export interface ProfessionalSummary extends Professional {
+  // R700
+  autoTranslated: AutoTranslated;
   serviceIds: string[];
   cmsLoginStatus: CmsLoginStatus;
 
@@ -155,10 +161,14 @@ export interface ServiceCategory {
   id: string;
   name: string;
   nameI18n: LocalizedText | null;
+  // R700
+  autoTranslated: AutoTranslated;
   position: number;
 }
 
 export interface ServiceSummary extends Service {
+  // R700
+  autoTranslated: AutoTranslated;
   professionalIds: string[];
   // R70: any appointment ever (not just upcoming)
 

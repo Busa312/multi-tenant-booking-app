@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/index.js";
-import { enabledLocalesOf, validateLocalizedText, LOCALIZED_NAME_MAX } from "./i18n-validation.js";
+import { enabledLocalesOf, validateAutoTranslated, validateLocalizedText, LOCALIZED_NAME_MAX } from "./i18n-validation.js";
 
 const LOCALES = ["en", "ka"];
 
@@ -78,4 +78,36 @@ describe("enabledLocalesOf", () => {
     expect(enabledLocalesOf({ enabledLocales: "ka" })).toEqual(["en", "ka"]);
     expect(enabledLocalesOf({ enabledLocales: [1, 2] })).toEqual(["en", "ka"]);
   });
+});
+
+// R700
+describe("validateAutoTranslated", () => {
+  const validate = (value: unknown) => validateAutoTranslated(value, ["name"], LOCALES);
+
+  it("keeps the row's fields and the site's languages, the main one included", () => {
+    expect(validate({ name: { from: "ka", auto: ["en", "ru"] }, price: { from: "en", auto: ["ka"] } })).toEqual({
+      name: { from: "ka", auto: ["en"] },
+    });
+  });
+
+  it("remembers the original after every translation of it was corrected", () => {
+    expect(validate({ name: { from: "ka", auto: [] } })).toEqual({ name: { from: "ka", auto: [] } });
+  });
+
+  it("forgets an original in a language the site no longer has, not the translations", () => {
+    expect(validate({ name: { from: "ru", auto: ["en", "ka"] } })).toEqual({ name: { from: null, auto: ["en", "ka"] } });
+  });
+
+  it("leaves the stored value alone when not sent, and stores NULL when there is nothing to know", () => {
+    expect(validate(undefined)).toBeUndefined();
+    expect(validate({})).toBe(Prisma.DbNull);
+    expect(validate({ name: { from: null, auto: [] } })).toBe(Prisma.DbNull);
+  });
+
+  it.each([[["name"]], [{ name: ["ka"] }], [{ name: null }], [{ name: { from: 1, auto: [] } }], [{ name: { from: "en" } }]])(
+    "400s on a malformed body: %j",
+    (body) => {
+      expect(() => validate(body)).toThrow(BadRequestException);
+    },
+  );
 });

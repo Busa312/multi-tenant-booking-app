@@ -39,12 +39,12 @@ model Tenant {
   // R220: longest idle gap (minutes, 0–60) between consecutive segments of a
   // visit. A booking rule, so a column rather than presentation config_json.
   // The 0–60 range is a CHECK constraint in the migration.
-  maxVisitGapMinutes Int     @default(0) @map("max_visit_gap_minutes") @db.SmallInt
+  maxVisitGapMinutes Int     @default(30) @map("max_visit_gap_minutes") @db.SmallInt
   // R280–R300: what customers may do online (staff aren't bound by them).
   // Ranges are CHECK constraints in the migration.
   minBookingNoticeMinutes Int @default(0) @map("min_booking_notice_minutes") @db.SmallInt
   maxBookingAdvanceDays   Int @default(365) @map("max_booking_advance_days") @db.SmallInt
-  changeCutoffHours       Int @default(0) @map("change_cutoff_hours") @db.SmallInt
+  changeCutoffHours       Int @default(48) @map("change_cutoff_hours") @db.SmallInt
   // R440: false = customers book a service, not a person (a car wash): the
   // booking site never offers or names a professional.
   customersChooseProfessional Boolean @default(true) @map("customers_choose_professional")
@@ -110,6 +110,8 @@ model Location {
   addressLineI18n Json?    @map("address_line_i18n")
   city            String?
   cityI18n        Json?    @map("city_i18n")
+  /// R700: per field, what it was translated from and what a machine wrote: {"name": {"from": "en", "auto": ["ka"]}}.
+  autoTranslated  Json?    @map("auto_translated")
   phone           String?
   // Both set or neither — a lone coordinate can't produce a map link. Decimal
   // rather than Float for the same reason price is: no binary rounding drift.
@@ -133,6 +135,8 @@ model Professional {
   // R160: non-default locales only — `name` below holds the default one, the
   // same split service and location names use.
   nameI18n  Json?    @map("name_i18n")
+  /// R700: as on Location.
+  autoTranslated Json?    @map("auto_translated")
   // R180: null = works at every location — the same "applies everywhere" sense
   // that a null professional_id has on BusinessHours/TimeOff, not "unknown".
   // Every professional of a tenant with no locations sits at null, which is why
@@ -199,6 +203,8 @@ model Service {
   nameI18n        Json?    @map("name_i18n")
   description     String?  @db.Text
   descriptionI18n Json?    @map("description_i18n")
+  /// R700: as on Location.
+  autoTranslated      Json?    @map("auto_translated")
   durationMinutes Int      @map("duration_minutes")
   price           Decimal  @db.Decimal(10, 2)
   /// R520: `price` is a starting price ("from 15 ₾").
@@ -221,6 +227,7 @@ model Service {
   appointmentServices  AppointmentService[]
 
   @@index([tenantId])
+  @@index([categoryId])
   @@map("service")
 }
 
@@ -460,7 +467,7 @@ model Subscription {
   failedAttempts    Int       @default(0) @map("failed_attempts")
   retryAt           DateTime? @map("retry_at") @db.Timestamptz
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   plan     SubscriptionPlan  @relation("CurrentPlan", fields: [planId], references: [id], onDelete: Restrict)
@@ -482,7 +489,7 @@ model SubscriptionPlan {
   prioritySupport Boolean  @default(false) @map("priority_support")
   offered         Boolean  @default(false)
   position        Int      @default(0)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   subscriptions     Subscription[]        @relation("CurrentPlan")
   nextSubscriptions Subscription[]        @relation("NextPlan")
@@ -570,6 +577,8 @@ model ServiceCategory {
   name      String
   // R160: non-default locales only, as on Service.
   nameI18n  Json?    @map("name_i18n")
+  /// R700: as on Location.
+  autoTranslated Json?    @map("auto_translated")
   position  Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 

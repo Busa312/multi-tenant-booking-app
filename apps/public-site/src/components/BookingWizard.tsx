@@ -14,7 +14,7 @@ import type {
 } from "@booking/shared-types";
 import { translator, type Locale, type Messages } from "@/i18n/locales";
 import { fetchAvailability, fetchProfessionals, holdSlot, releaseHold, submitBooking, type FailureReason } from "@/lib/actions";
-import { addDays, formatInstant, todayInTimezone, wallClock } from "@/lib/tenant-time";
+import { addDays, earliestBookableDate, formatInstant, todayInTimezone, wallClock } from "@/lib/tenant-time";
 import { postToHost } from "@/lib/embed";
 import { useLocaleHref } from "@/lib/useLocaleHref";
 import {
@@ -59,6 +59,8 @@ interface BookingWizardProps {
   // R150: the branch a "Book at …" button was pressed on
   preselectedLocationId?: string;
   timezone: string;
+  /** R280: how soon a booking may start; days before that can't be picked. */
+  minNoticeMinutes: number;
   /** R290: how many days ahead the salon takes online bookings. */
   maxAdvanceDays: number;
   /** The weekly opening hours: closed days are greyed out, and the booking opens on the first open one. */
@@ -132,6 +134,7 @@ export function BookingWizard({
   preselectedServiceIds,
   preselectedLocationId,
   timezone,
+  minNoticeMinutes,
   maxAdvanceDays,
   openingHours,
   customersChooseProfessional,
@@ -214,9 +217,11 @@ export function BookingWizard({
   const today = todayInTimezone(timezone);
   const lastDate = addDays(today, maxAdvanceDays);
   const nowClock = wallClock(new Date().toISOString(), timezone);
+  // R280: with days of notice asked for, the days before it have no times either
+  const earliestDate = earliestBookableDate(minNoticeMinutes, timezone);
   const isClosed = useCallback(
-    (date: string) => isClosedOn(date, openingHours, today, nowClock),
-    [openingHours, today, nowClock],
+    (date: string) => date < earliestDate || isClosedOn(date, openingHours, today, nowClock),
+    [earliestDate, openingHours, today, nowClock],
   );
   const openingDay = () => firstOpenDay(today, lastDate, isClosed);
   // Until the customer picks a day themselves, a day with no times at all moves on to the next open one
@@ -252,9 +257,7 @@ export function BookingWizard({
       serviceIds,
       locationId: fixedPlace === "customer" ? null : defaultLocationId,
       professionalIds: serviceIds.map(() => null),
-      date: firstOpenDay(todayInTimezone(timezone), addDays(todayInTimezone(timezone), maxAdvanceDays), (date) =>
-        isClosedOn(date, openingHours, todayInTimezone(timezone), wallClock(new Date().toISOString(), timezone)),
-      ),
+      date: openingDay(),
       slot: null,
       hold: null,
     };
@@ -949,6 +952,7 @@ export function BookingWizard({
           place={draft.place}
           holdId={draft.hold?.id ?? null}
           timezone={timezone}
+          earliestDate={earliestDate}
           lastDate={lastDate}
           locale={locale}
           isClosed={isClosed}
@@ -978,6 +982,7 @@ export function BookingWizard({
         <StepDateTime
           draft={draft}
           timezone={timezone}
+          earliestDate={earliestDate}
           lastDate={lastDate}
           locale={locale}
           isClosed={isClosed}

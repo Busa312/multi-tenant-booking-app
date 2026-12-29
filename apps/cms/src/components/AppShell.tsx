@@ -11,12 +11,15 @@ import { PushNotificationsMenuItem } from "./PushNotificationsMenuItem.js";
 import { cachedApi } from "../lib/cache.js";
 import { cx } from "../lib/cx.js";
 import { publicSiteUrl } from "../lib/publicSiteUrl.js";
+import { SETUP_RETURN_PARAM, setupReturnStep } from "../lib/setupSteps.js";
 import type { IconName } from "../lib/iconNames.js";
 
 interface NavItem {
   to: string;
   icon: IconName;
   labelKey: string;
+  /** R420: opened from the setup guide, saving there leads back to it. */
+  returnsToSetup?: boolean;
 }
 
 interface NavGroup {
@@ -110,8 +113,8 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
           {
             labelKey: "nav.groupSite",
             items: [
-              { to: "/settings/colors", icon: "palette", labelKey: "nav.colors" },
-              { to: "/settings/public-site", icon: "edit_note", labelKey: "nav.publicSite" },
+              { to: "/settings/colors", icon: "palette", labelKey: "nav.colors", returnsToSetup: true },
+              { to: "/settings/public-site", icon: "edit_note", labelKey: "nav.publicSite", returnsToSetup: true },
             ],
           },
           {
@@ -122,6 +125,7 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
       : []),
   ];
 
+  const setupStep = setupReturnStep(location.pathname, location.search);
   const siteUrl = tenant ? publicSiteUrl(tenant.subdomain) : null;
 
   return (
@@ -180,10 +184,11 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
                 <ul className="menu w-full gap-0.5 p-0">
                   {group.items.map((item) => {
                     const active = location.pathname === item.to;
+                    const to = item.returnsToSetup && setupStep ? `${item.to}?${SETUP_RETURN_PARAM}=${setupStep}` : item.to;
                     return (
                       <li key={item.to}>
                         <Link
-                          to={item.to}
+                          to={to}
                           aria-current={active ? "page" : undefined}
                           className={cx(
                             "gap-3 rounded-field px-3 py-2",

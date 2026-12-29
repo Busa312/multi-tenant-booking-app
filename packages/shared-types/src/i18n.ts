@@ -2,6 +2,17 @@
 
 export type LocalizedText = Record<string, string>;
 
+/** R700: what is known about one field's translations. */
+export type FieldTranslation = {
+  /** The language the owner wrote in, which the others were translated from; null when that language is gone. */
+  from: string | null;
+  /** The languages whose text a machine wrote and nobody has edited since. */
+  auto: string[];
+};
+
+/** R700: per translatable field: {"name": {"from": "en", "auto": ["ka"]}}. A field that was never translated is absent. */
+export type AutoTranslated = Record<string, FieldTranslation>;
+
 export function localized(
   plain: string,
   i18n: unknown,

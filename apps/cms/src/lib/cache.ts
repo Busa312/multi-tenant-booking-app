@@ -33,7 +33,8 @@ import type {
   CreateServiceCategoryRequest,
   UpdateServiceCategoryRequest,
   ReorderServiceCategoriesRequest,
-  ReorderServicesRequest
+  ReorderServicesRequest,
+  TranslateRequest,
 } from "@booking/shared-types";
 import { cmsApiClient } from "./api.js";
 
@@ -46,7 +47,8 @@ type CacheKey =
   | "time-off"
   | "locations"
   | "onboarding"
-  | "subscription";
+  | "subscription"
+  | "translation";
 
 type InvalidationKey = CacheKey | "appointments";
 
@@ -275,6 +277,9 @@ export const cachedApi = {
   startCheckout: (planId: SubscriptionPlanId, lang: CmsLang) => cmsApiClient.startCheckout({ planId, lang }),
   startCardChange: (lang: CmsLang) => cmsApiClient.startCardChange({ lang }),
   removeSubscriptionCard: () => cmsApiClient.removeSubscriptionCard().then(rememberSubscription),
+  // R700
+  getTranslationConfig: () => cached("translation", () => cmsApiClient.getTranslationConfig()),
+  translate: (payload: TranslateRequest) => cmsApiClient.translate(payload),
   // R380: never cached — a short list, and a block must show the moment it's made.
   // Blocking changes what every listed appointment says about its customer.
   listBlockedPhones: () => cmsApiClient.listBlockedPhones(),

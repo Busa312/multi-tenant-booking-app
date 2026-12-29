@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type {
+  AutoTranslated,
   LocalizedText,
   Tenant,
   TenantColors,
@@ -24,7 +25,7 @@ import {
   UpdateTenantCopyRequestDto,
   UpdateTenantLocalesRequestDto,
 } from "../common/dto.js";
-import { enabledLocalesOf, validateLocalizedText, SUPPORTED_CONTENT_LOCALES } from "../common/i18n-validation.js";
+import { enabledLocalesOf, validateAutoTranslated, validateLocalizedText, SUPPORTED_CONTENT_LOCALES } from "../common/i18n-validation.js";
 import { RevalidationService } from "./revalidation.service.js";
 import { isValidColor } from "./color-validation.js";
 import {
@@ -34,6 +35,7 @@ import {
   REMINDER_HOURS_OPTIONS,
   TRAVEL_BUFFER_OPTIONS,
   VISIT_GAP_OPTIONS,
+  noticeFitsAdvance,
 } from "../booking/booking-rules.js";
 
 const COPY_TITLE_MAX = 70;
@@ -190,7 +192,21 @@ export class TenantController {
       throw new BadRequestException("nothing to update");
     }
     const { tenantId } = this.tenantContext.current;
-    const tenant = await this.prisma.forTenant((tx) => tx.tenant.update({ where: { id: tenantId }, data }));
+    const tenant = await this.prisma.forTenant(async (tx) => {
+      // R280/R290: together, whichever of the two is being changed, they must leave days to book
+      if (data.minBookingNoticeMinutes !== undefined || data.maxBookingAdvanceDays !== undefined) {
+        const current = await tx.tenant.findUniqueOrThrow({
+          where: { id: tenantId },
+          select: { minBookingNoticeMinutes: true, maxBookingAdvanceDays: true },
+        });
+        const notice = data.minBookingNoticeMinutes ?? current.minBookingNoticeMinutes;
+        const advance = data.maxBookingAdvanceDays ?? current.maxBookingAdvanceDays;
+        if (!noticeFitsAdvance(notice, advance)) {
+          throw new BadRequestException("minBookingNoticeMinutes must be shorter than maxBookingAdvanceDays");
+        }
+      }
+      return tx.tenant.update({ where: { id: tenantId }, data });
+    });
     const serialized = serializeTenant(tenant);
     // The public site caches tenant settings; R290/R300 shape its pages (the
     // last bookable day, whether a booking can still be changed online), and
@@ -230,6 +246,12 @@ export class TenantController {
             validateLocalizedText(body.descriptionI18n, "descriptionI18n", locales, COPY_DESCRIPTION_MAX),
           ),
         );
+      }
+
+      // R700
+      const autoTranslated = validateAutoTranslated(body.autoTranslated, ["title", "description"], locales);
+      if (autoTranslated !== undefined) {
+        assign(copy, "autoTranslated", autoTranslated === Prisma.DbNull ? undefined : (autoTranslated as AutoTranslated));
       }
 
       return Object.keys(copy).length > 0 ? { ...current, copy } : stripCopy(current);

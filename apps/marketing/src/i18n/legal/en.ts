@@ -101,6 +101,7 @@ export const en: LegalMessages = {
               ["Sentry", "Error reports, with sign-in and booking links removed", "European Union"],
               ["Google, Apple, Mozilla", "Deliver push alerts to staff devices, encrypted so they can't read them", "United States"],
               ["OpenStreetMap", "Maps and address search, only when an owner places a branch on the map", "United Kingdom, through a worldwide network"],
+              ["Google Cloud Translation", "Translates the texts you write about your business (services, categories, branches, site texts) into your site's other languages; never customers' data or staff names", "Worldwide network"],
             ],
           },
           after: ["We may also disclose information when the law requires it."],

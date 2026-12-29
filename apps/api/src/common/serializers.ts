@@ -3,6 +3,7 @@ import type {
   AccountDeletionResponse,
   AdminTenantSummary,
   Appointment,
+  AutoTranslated,
   AppointmentServiceLine,
   AppointmentSummary,
   BlockedPhone,
@@ -36,6 +37,23 @@ export const serializeLocalizedText = (value: Prisma.JsonValue | null): Localize
     (entry): entry is [string, string] => typeof entry[1] === "string",
   );
   return entries.length > 0 ? Object.fromEntries(entries) : null;
+};
+
+/** R700: which translations a machine wrote; {} when none. */
+export const serializeAutoTranslated = (value: Prisma.JsonValue | null): AutoTranslated => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const fields: AutoTranslated = {};
+  for (const [field, stored] of Object.entries(value)) {
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) continue;
+    const { from, auto } = stored;
+    fields[field] = {
+      from: typeof from === "string" ? from : null,
+      auto: Array.isArray(auto) ? auto.filter((locale): locale is string => typeof locale === "string") : [],
+    };
+  }
+  return fields;
 };
 
 /** A computed money total (a Decimal sum) on the wire: always two decimals, never a float. */
@@ -146,6 +164,7 @@ export const serializeServiceCategory = (c: PrismaServiceCategory): ServiceCateg
   id: c.id,
   name: c.name,
   nameI18n: serializeLocalizedText(c.nameI18n),
+  autoTranslated: serializeAutoTranslated(c.autoTranslated),
   position: c.position,
 });
 

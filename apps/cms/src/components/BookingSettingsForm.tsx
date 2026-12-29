@@ -6,6 +6,7 @@ import {
   REMINDER_HOURS_OPTIONS,
   TRAVEL_BUFFER_OPTIONS,
   VISIT_GAP_OPTIONS,
+  noticeFitsAdvance,
   offersHomeVisits,
 } from "@booking/shared-types";
 import type { Tenant, UpdateTenantBookingRulesRequest } from "@booking/shared-types";
@@ -49,7 +50,7 @@ export function BookingSettingsForm() {
   const [saved, setSaved] = useState<Rules | null>(null);
   const [draft, setDraft] = useState<Rules | null>(null);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<"saved" | "error" | "invalidFee" | null>(null);
+  const [status, setStatus] = useState<"saved" | "error" | "invalidFee" | "noticeTooLong" | null>(null);
   // R630: travel time and the fee matter once some service is done at the customer's address
   const [homeVisits, setHomeVisits] = useState(false);
 
@@ -79,6 +80,11 @@ export function BookingSettingsForm() {
       setStatus("invalidFee");
       return;
     }
+    // R280/R290: a notice as long as the horizon would leave nothing to book
+    if (!noticeFitsAdvance(draft.minBookingNoticeMinutes, draft.maxBookingAdvanceDays)) {
+      setStatus("noticeTooLong");
+      return;
+    }
     setSaving(true);
     setStatus(null);
     try {
@@ -94,8 +100,14 @@ export function BookingSettingsForm() {
     }
   }
 
-  const duration = (minutes: number) =>
-    minutes < 60 ? t("hours.durationMinutes", { count: minutes }) : t("hours.durationHours", { count: minutes / 60 });
+  // "30 min", "24 h", "3 days", "2 weeks": hours up to two days, as in the change cutoff beside it
+  const duration = (minutes: number) => {
+    if (minutes < 60) return t("hours.durationMinutes", { count: minutes });
+    if (minutes <= 2880) return t("hours.durationHours", { count: minutes / 60 });
+    const days = minutes / 1440;
+    if (days % 7 !== 0) return t("hours.durationDays", { count: days });
+    return days === 7 ? t("hours.durationWeek") : t("hours.durationWeeks", { count: days / 7 });
+  };
 
   const select = (key: NumericRule, id: string, label: string, options: SelectField["options"], hint?: string): SelectField => ({
     key,
@@ -247,6 +259,11 @@ export function BookingSettingsForm() {
         {status === "error" && (
           <Alert flush className="mt-3">
             {t("hours.gapErr")}
+          </Alert>
+        )}
+        {status === "noticeTooLong" && (
+          <Alert flush className="mt-3">
+            {t("hours.noticeTooLong")}
           </Alert>
         )}
         {status === "invalidFee" && (

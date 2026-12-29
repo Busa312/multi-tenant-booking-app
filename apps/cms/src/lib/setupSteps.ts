@@ -39,5 +39,14 @@ export const doneCount = (status: OnboardingStatus): number => status.steps.filt
 /** The URL parameter a setup step adds to a page it sends the owner to. */
 export const SETUP_RETURN_PARAM = "setup";
 
+/**
+ * The setup step to come back to, seen from `pathname` + `search`: the guide's
+ * site step while in the guide, or whatever a page opened from it carries. Lets
+ * the menu's booking-site pages lead back too, not only the guide's buttons.
+ */
+export function setupReturnStep(pathname: string, search: string): string | null {
+  return pathname === "/setup" ? "site" : new URLSearchParams(search).get(SETUP_RETURN_PARAM);
+}
+
 /** A link from a setup step to another page; saving there leads back to the step (`useBackToSetup`). */
 export const fromSetupStep = (path: string, step: OnboardingStepId): string => `${path}?${SETUP_RETURN_PARAM}=${step}`;

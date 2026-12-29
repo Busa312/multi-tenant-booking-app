@@ -18,12 +18,16 @@ export function reminderWhen(startAt: Date, timezone: string): string {
   return `${weekday} ${parts.day} ${MONTHS[parts.month - 1] ?? ""} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }
 
-/** The longest wording that still fits one part; the last always does for an 80-character address. */
-export function reminderText(startAt: Date, timezone: string, link: string): string {
+/**
+ * The longest wording that still fits one part; the last always does for an
+ * 80-character address. R300: past the change deadline the link only confirms,
+ * so the text doesn't offer to cancel.
+ */
+export function reminderText(startAt: Date, timezone: string, link: string, canCancel: boolean): string {
   const when = reminderWhen(startAt, timezone);
   const wordings = [
-    `Reminder: ${when}. Confirm or cancel: ${link}`,
-    `Reminder ${when}. Confirm/cancel: ${link}`,
+    `Reminder: ${when}. ${canCancel ? "Confirm or cancel" : "Please confirm"}: ${link}`,
+    `Reminder ${when}. ${canCancel ? "Confirm/cancel" : "Confirm"}: ${link}`,
     `Visit ${when}: ${link}`,
   ];
   return wordings.find((text) => smsParts(text) === 1) ?? (wordings[wordings.length - 1] as string);
