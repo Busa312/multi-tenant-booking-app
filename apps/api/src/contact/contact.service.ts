@@ -4,8 +4,9 @@ import type { AdminContactRequest } from "@booking/shared-types";
 import type { Prisma } from "../../generated/prisma/index.js";
 import { contactRequestEmail } from "../notifications/mail-templates.js";
 import { MailService } from "../notifications/mail.service.js";
+import { adminPageUrl, notifyAddresses } from "../notifications/staff-addresses.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { parseContactForm, resultUrl, type ContactLocale } from "./contact-form.js";
+import { parseContactForm, resultUrl, type ContactFormData, type ContactLocale } from "./contact-form.js";
 
 /** Requests shown on the admin page: plenty for a team that answers them. */
 const LISTED = 200;
@@ -30,19 +31,6 @@ const toAdmin = (row: ContactRow): AdminContactRequest => ({
  * the platform, not a salon (no tenant_id, no RLS), so it is read outside any
  * tenant, like the plans.
  */
-/**
- * R580: who hears about a contact request — `CONTACT_NOTIFY_EMAIL`, one
- * address or several separated by commas (say, contact@book-it.ge and a
- * person's own inbox). Blanks, repeats and anything that isn't an address are dropped.
- */
-export function notifyAddresses(value: string | undefined): string[] {
-  const addresses = (value ?? "")
-    .split(/[,;\s]+/)
-    .map((address) => address.trim())
-    .filter((address) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address));
-  return [...new Set(addresses.map((address) => address.toLowerCase()))];
-}
-
 @Injectable()
 export class ContactService {
   private readonly logger = new Logger(ContactService.name);
@@ -61,7 +49,8 @@ export class ContactService {
 
     const row = await this.prisma.client.contactRequest.create({ data: parsed.data });
     this.logger.log(`contact request ${row.id} from the ${parsed.data.locale} page`);
-    void this.notify(parsed.data);
+    // Never awaited, so it must never throw either: the request is stored already.
+    this.notify(parsed.data).catch((error: unknown) => this.logger.error(`contact request ${row.id} wasn't emailed: ${(error as Error).message}`));
     return { locale: parsed.data.locale, result: "thanks" };
   }
 
@@ -84,14 +73,13 @@ export class ContactService {
     return toAdmin(await this.prisma.client.contactRequest.findUniqueOrThrow({ where: { id } }));
   }
 
-  private async notify(data: { name: string; business: string; phone: string; email: string | null; message: string | null; locale: string }) {
+  private async notify(data: ContactFormData) {
     const to = notifyAddresses(this.config.get<string>("CONTACT_NOTIFY_EMAIL"));
     if (to.length === 0) return;
-    const apiUrl = this.config.get<string>("API_PUBLIC_URL")?.trim();
     await this.mail.send({
       to,
       kind: "contact_request",
-      content: contactRequestEmail({ ...data, adminUrl: apiUrl ? new URL("/admin", apiUrl).href : null }),
+      content: contactRequestEmail({ ...data, adminUrl: adminPageUrl(this.config.get<string>("API_PUBLIC_URL")) }),
     });
   }
 }

@@ -1,3 +1,4 @@
+import type { ImportProblem } from "@booking/shared-types";
 import type { SheetRow } from "./import-sheet.js";
 
 /** R650: at most this many bookings per file. */
@@ -5,14 +6,18 @@ export const MAX_IMPORT_ROWS = 1000;
 /** Services per booking in the template: R210 allows five, a staff booking rarely needs more than three. */
 export const SERVICE_COLUMNS = 3;
 
+const MAX_NAME = 120;
+const MAX_NOTES = 1000;
+
 export type ImportColumnKey = "date" | "time" | "customer" | "phone" | `service${number}` | "professional" | "branch" | "notes";
 
 export interface ImportColumn {
   key: ImportColumnKey;
-  /** The template's header: "English / ქართული". */
+  /** The template's header: "English / ქართული", or "English / Русский" (R720). */
   en: string;
   ka: string;
-  /** Other headers taken to mean the same (an admin's own sheet, Russian headers). */
+  ru: string;
+  /** Other headers taken to mean the same, for a sheet that isn't the template. */
   aliases: readonly string[];
   required: boolean;
 }
@@ -21,23 +26,27 @@ const serviceColumns: ImportColumn[] = Array.from({ length: SERVICE_COLUMNS }, (
   key: `service${index + 1}` as const,
   en: `Service ${index + 1}`,
   ka: `სერვისი ${index + 1}`,
-  aliases: index === 0 ? ["service", "services", "სერვისი", "услуга", `услуга ${index + 1}`] : [`услуга ${index + 1}`],
+  ru: `Услуга ${index + 1}`,
+  aliases: index === 0 ? ["service", "services", "სერვისი", "услуга", "услуги"] : [],
   required: index === 0,
 }));
 
 /** The template's columns, in order. */
 export const IMPORT_COLUMNS: readonly ImportColumn[] = [
-  { key: "date", en: "Date", ka: "თარიღი", aliases: ["дата"], required: true },
-  { key: "time", en: "Time", ka: "დრო", aliases: ["start", "start time", "დაწყება", "время"], required: true },
-  { key: "customer", en: "Customer name", ka: "კლიენტის სახელი", aliases: ["customer", "client", "name", "კლიენტი", "клиент", "имя клиента", "имя"], required: true },
-  { key: "phone", en: "Phone", ka: "ტელეფონი", aliases: ["phone number", "mobile", "ნომერი", "телефон"], required: true },
+  { key: "date", en: "Date", ka: "თარიღი", ru: "Дата", aliases: [], required: true },
+  { key: "time", en: "Time", ka: "დრო", ru: "Время", aliases: ["start", "start time", "დაწყება"], required: true },
+  { key: "customer", en: "Customer name", ka: "კლიენტის სახელი", ru: "Имя клиента", aliases: ["customer", "client", "name", "კლიენტი", "клиент", "имя"], required: true },
+  { key: "phone", en: "Phone", ka: "ტელეფონი", ru: "Телефон", aliases: ["phone number", "mobile", "ნომერი"], required: true },
   ...serviceColumns,
-  { key: "professional", en: "Professional", ka: "სპეციალისტი", aliases: ["staff", "master", "employee", "специалист", "мастер"], required: false },
-  { key: "branch", en: "Branch", ka: "ფილიალი", aliases: ["location", "филиал"], required: false },
-  { key: "notes", en: "Notes", ka: "შენიშვნა", aliases: ["note", "comment", "კომენტარი", "заметки", "комментарий"], required: false },
+  { key: "professional", en: "Professional", ka: "სპეციალისტი", ru: "Специалист", aliases: ["staff", "master", "employee", "პროფესიონალი", "мастер"], required: false },
+  { key: "branch", en: "Branch", ka: "ფილიალი", ru: "Филиал", aliases: ["location", "ლოკაცია"], required: false },
+  { key: "notes", en: "Notes", ka: "შენიშვნა", ru: "Заметки", aliases: ["note", "comment", "კომენტარი", "комментарий"], required: false },
 ];
 
-export const columnHeader = (column: ImportColumn): string => `${column.en} / ${column.ka}`;
+/** The template's texts are in English and one of these. */
+export type TemplateLang = "ka" | "ru";
+
+export const columnHeader = (column: ImportColumn, lang: TemplateLang): string => `${column.en} / ${column[lang]}`;
 
 /** One booking as the file says it; `problems` are what's wrong with it before the salon's data is looked at. */
 export interface ParsedRow {
@@ -52,10 +61,10 @@ export interface ParsedRow {
   professional: string;
   branch: string;
   notes: string;
-  problems: string[];
+  problems: ImportProblem[];
 }
 
-export type ParsedTable = { ok: true; rows: ParsedRow[] } | { ok: false; problem: string };
+export type ParsedTable = { ok: true; rows: ParsedRow[] } | { ok: false; problem: ImportProblem };
 
 const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -63,7 +72,7 @@ const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(
 function columnFor(header: string): ImportColumn | undefined {
   const parts = [normalize(header), ...header.split("/").map(normalize)];
   return IMPORT_COLUMNS.find((column) => {
-    const names = [column.en, column.ka, ...column.aliases].map(normalize);
+    const names = [column.en, column.ka, column.ru, ...column.aliases].map(normalize);
     return parts.some((part) => names.includes(part));
   });
 }
@@ -76,12 +85,12 @@ function columnFor(header: string): ImportColumn | undefined {
 export function parseImportTable(sheet: readonly SheetRow[]): ParsedTable {
   const headerAt = sheet.slice(0, 5).findIndex((row) => missingColumns(row.cells).length === 0);
   if (headerAt < 0) {
-    const best = sheet.slice(0, 5).reduce<string[] | null>((fewest, row) => {
+    const best = sheet.slice(0, 5).reduce<ImportColumnKey[] | null>((fewest, row) => {
       const missing = missingColumns(row.cells);
       return fewest === null || missing.length < fewest.length ? missing : fewest;
     }, null);
-    const missing = best ?? IMPORT_COLUMNS.filter((column) => column.required).map((column) => column.en);
-    return { ok: false, problem: `The file's header row is missing: ${missing.join(", ")}. Start from the salon's template, or name the columns as it does.` };
+    const missing = best ?? IMPORT_COLUMNS.filter((column) => column.required).map((column) => column.key);
+    return { ok: false, problem: { code: "file_columns_missing", values: { columns: missing.join(",") } } };
   }
   const header = sheet[headerAt]?.cells ?? [];
   const index = new Map<ImportColumnKey, number>();
@@ -97,44 +106,44 @@ export function parseImportTable(sheet: readonly SheetRow[]): ParsedTable {
       return position === undefined ? "" : (row.cells[position] ?? "").trim();
     }))
     .filter((row): row is ParsedRow => row !== null);
-  if (rows.length === 0) return { ok: false, problem: "The file has no bookings under its header row." };
-  if (rows.length > MAX_IMPORT_ROWS) return { ok: false, problem: `The file has ${rows.length} bookings; split it into files of at most ${MAX_IMPORT_ROWS}.` };
+  if (rows.length === 0) return { ok: false, problem: { code: "file_no_rows" } };
+  if (rows.length > MAX_IMPORT_ROWS) return { ok: false, problem: { code: "file_too_many_rows", values: { count: rows.length, max: MAX_IMPORT_ROWS } } };
   return { ok: true, rows };
 }
 
-function missingColumns(cells: readonly string[]): string[] {
+function missingColumns(cells: readonly string[]): ImportColumnKey[] {
   const found = new Set(cells.map(columnFor).filter((column) => column !== undefined).map((column) => column.key));
-  return IMPORT_COLUMNS.filter((column) => column.required && !found.has(column.key)).map((column) => column.en);
+  return IMPORT_COLUMNS.filter((column) => column.required && !found.has(column.key)).map((column) => column.key);
 }
 
 function parseRow(sheetRow: SheetRow, get: (key: ImportColumnKey) => string): ParsedRow | null {
   const raw = IMPORT_COLUMNS.map((column) => get(column.key));
   if (raw.every((cell) => cell === "")) return null;
-  const problems: string[] = [];
+  const problems: ImportProblem[] = [];
 
   // A date cell may carry the time too ("2027-01-15 10:30"), when Excel kept them together.
   const [dateCell, timeInDate] = splitDateTime(get("date"));
   const date = parseDate(dateCell);
-  if (!get("date")) problems.push("The date is missing.");
-  else if (!date) problems.push(`"${get("date")}" isn't a date — write it as day.month.year, e.g. 15.01.2027.`);
+  if (!get("date")) problems.push({ code: "date_missing" });
+  else if (!date) problems.push({ code: "date_invalid", values: { value: get("date") } });
 
   const timeCell = get("time") || timeInDate;
   const time = parseTime(timeCell);
-  if (!timeCell) problems.push("The time is missing.");
-  else if (!time) problems.push(`"${timeCell}" isn't a time — write it as hours:minutes, e.g. 14:30.`);
+  if (!timeCell) problems.push({ code: "time_missing" });
+  else if (!time) problems.push({ code: "time_invalid", values: { value: timeCell } });
 
   const customer = get("customer");
-  if (!customer) problems.push("The customer's name is missing.");
-  else if (customer.length > 120) problems.push("The customer's name is longer than 120 characters.");
+  if (!customer) problems.push({ code: "customer_missing" });
+  else if (customer.length > MAX_NAME) problems.push({ code: "customer_too_long", values: { max: MAX_NAME } });
 
   const phone = get("phone");
-  if (!phone) problems.push("The phone number is missing.");
+  if (!phone) problems.push({ code: "phone_missing" });
 
   const services = IMPORT_COLUMNS.filter((column) => column.key.startsWith("service")).map((column) => get(column.key)).filter((name) => name !== "");
-  if (services.length === 0) problems.push("No service is given.");
+  if (services.length === 0) problems.push({ code: "service_missing" });
 
   const notes = get("notes");
-  if (notes.length > 1000) problems.push("The notes are longer than 1000 characters.");
+  if (notes.length > MAX_NOTES) problems.push({ code: "notes_too_long", values: { max: MAX_NOTES } });
 
   return { row: sheetRow.row, date: date ?? "", time: time ?? "", customer, phone, services, professional: get("professional"), branch: get("branch"), notes, problems };
 }

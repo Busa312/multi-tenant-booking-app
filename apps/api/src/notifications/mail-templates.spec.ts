@@ -39,7 +39,6 @@ describe("password reset email", () => {
 describe("owner's set-password email", () => {
   const base = {
     salonName: "Vake Nails",
-    workspace: "vake-nails",
     email: "owner@example.ge",
     cmsUrl: "https://cms.example.ge",
     setPasswordUrl: SETUP_URL,
@@ -48,7 +47,8 @@ describe("owner's set-password email", () => {
   it("is in Georgian then English, with the link, its 7 days and how to sign in afterwards", () => {
     const mail = setupLinkEmail({ ...base, firstTime: true });
     expect(mail.subject).toBe("თქვენი სალონი მზადაა · Vake Nails / Your salon is ready · Vake Nails");
-    expect(mail.text.indexOf("სალონის სივრცე: vake-nails")).toBeLessThan(mail.text.indexOf("Salon workspace: vake-nails"));
+    expect(mail.text.indexOf("ელფოსტა: owner@example.ge")).toBeLessThan(mail.text.indexOf("Email: owner@example.ge"));
+    expect(mail.text).toContain("ელფოსტა: owner@example.ge");
     expect(mail.text.match(new RegExp(SETUP_URL, "g"))).toHaveLength(2);
     expect(mail.text).toContain("7 days");
     expect(mail.text).toContain("Afterwards, sign in at https://cms.example.ge");
@@ -94,5 +94,12 @@ describe("contact request email", () => {
     expect(mail.text).not.toContain("Email:");
     expect(mail.html).not.toContain("<b>Vake</b>");
     expect(mail.html).toContain('href="https://api.example.com/admin"');
+  });
+
+  it("leaves out a business and a phone that weren't given, and names the person in the subject", () => {
+    const mail = contactRequestEmail({ name: "Nino", business: null, phone: null, email: "nino@example.com", message: null, locale: "en", adminUrl: null });
+    expect(mail.subject).toBe("New contact request · Nino");
+    expect(mail.text).toContain("Email: nino@example.com");
+    expect(mail.text).not.toMatch(/Business:|Phone:|null/);
   });
 });

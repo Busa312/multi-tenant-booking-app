@@ -3,7 +3,6 @@ import { messagesFor, type Locale } from "../i18n";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { legalFor } from "../i18n/legal";
 import { contactAction, contactLimits as max } from "../lib/contactForm";
-import { legalVersion } from "../lib/legal";
 import LegalText from "./LegalText.astro";
 import { sectionClasses as c } from "../lib/sectionClasses";
 import { contactEmail } from "../lib/site";
@@ -33,22 +32,20 @@ const f = t.contact;
          visitor back to /contact/thanks/ (or /contact/sorry/) in this language. -->
     <form method="post" action={contactAction} class="mx-auto mt-14 flex max-w-2xl flex-col gap-6 rounded-box border border-base-300 bg-base-100 p-6 md:mt-16 md:p-10">
       <input type="hidden" name="locale" value={locale} />
-      <!-- R690: the version of the terms this page shows; sending the form accepts it, and the API records it -->
-      <input type="hidden" name="termsVersion" value={legalVersion} />
       <div class="grid gap-6 sm:grid-cols-2">
         <ContactField label={f.name} name="name" required maxlength={max.name} autocomplete="name" />
-        <ContactField label={f.business} name="business" required maxlength={max.business} autocomplete="organization" />
+        <ContactField label={f.email} name="email" type="email" required maxlength={max.email} autocomplete="email" />
+        <ContactField label={f.business} name="business" note={f.optional} maxlength={max.business} autocomplete="organization" />
         <ContactField
           label={f.phone}
           name="phone"
           type="tel"
-          required
+          note={f.optional}
           maxlength={max.phone}
           autocomplete="tel"
           placeholder={f.phonePlaceholder}
           pattern={String.raw`\+?[0-9 \(\)\-]{6,40}`}
         />
-        <ContactField label={f.email} name="email" type="email" required maxlength={max.email} autocomplete="email" />
       </div>
       <label class="flex flex-col gap-2">
         <span class="text-sm font-medium">
@@ -64,8 +61,8 @@ const f = t.contact;
       <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-1 text-sm text-base-content/60">
           <p>{f.privacy}</p>
-          <!-- R690: sending the form is how a business accepts the terms -->
-          <p><LegalText text={legalFor(locale).contactConsent} locale={locale} /></p>
+          <!-- R690: only the privacy policy; the terms are accepted when registering (R730) -->
+          <p><LegalText text={legalFor(locale).contactPrivacy} locale={locale} /></p>
         </div>
         <button type="submit" class="btn btn-primary btn-lg px-10 sm:self-end">{f.submit}</button>
       </div>

@@ -35,6 +35,10 @@ const prismaTenant = (overrides: Partial<Parameters<typeof serializeTenant>[0]> 
   onboardingFinishedAt: null,
   deletionRequestedAt: null,
   deletionRequestedBy: null,
+  selfRegisteredAt: null,
+  contactPhone: null,
+  termsVersion: null,
+  smsAlertSentAt: null,
   createdAt: new Date("2026-01-02T03:04:05.678Z"),
   ...overrides,
 });

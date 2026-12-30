@@ -37,6 +37,7 @@ import { SessionRenewalInterceptor } from "./session-renewal.interceptor.js";
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_INTERCEPTOR, useClass: SessionRenewalInterceptor },
   ],
-  exports: [JwtAuthGuard, RolesGuard],
+  // AuthService: R730 signs a new owner in
+  exports: [AuthService, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

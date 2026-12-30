@@ -63,6 +63,7 @@ export const ICON_NAMES = [
   "translate",
   "undo",
   "update",
+  "upload",
   "visibility",
   "visibility_off",
   "warning",

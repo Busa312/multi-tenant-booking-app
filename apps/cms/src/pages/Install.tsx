@@ -1,14 +1,11 @@
-import { useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
-import { useI18n, type Lang } from "../i18n/I18nContext.js";
+import { useI18n } from "../i18n/I18nContext.js";
 import { AuthLayout } from "../components/AuthLayout.js";
 import { IosInstallSteps } from "../components/IosInstallSteps.js";
 import { SharePointer } from "../components/SharePointer.js";
 import { Alert, Button, ButtonLink } from "../components/ui/index.js";
 import { brandName } from "../lib/brand.js";
 import { useInstallApp } from "../lib/useInstallApp.js";
-
-const isLang = (value: string | null): value is Lang => value === "en" || value === "ka" || value === "ru";
+import { useLangParam } from "../lib/useLangParam.js";
 
 /**
  * R620: "Get the app", linked from the marketing site. No sign-in needed. It
@@ -16,17 +13,9 @@ const isLang = (value: string | null): value is Lang => value === "en" || value 
  * Android), the Add to Home Screen steps (iPhone, iPad), or where to look.
  */
 export function InstallPage() {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const { way, installing, install } = useInstallApp();
-  const [searchParams] = useSearchParams();
-  const requestedLang = searchParams.get("lang");
-
-  // The marketing page's language, passed along in the link
-  useEffect(() => {
-    if (isLang(requestedLang) && requestedLang !== lang) setLang(requestedLang);
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestedLang]);
+  useLangParam();
 
   return (
     <AuthLayout

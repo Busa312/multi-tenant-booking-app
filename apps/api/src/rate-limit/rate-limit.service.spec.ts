@@ -10,6 +10,8 @@ const setup = (counts: number[] = [], ttl = 120) => {
     ttl: jest.fn().mockResolvedValue(ttl),
     get: jest.fn().mockResolvedValue("3"),
     del: jest.fn().mockResolvedValue(1),
+    eval: jest.fn().mockResolvedValue(2),
+    set: jest.fn().mockResolvedValueOnce("OK").mockResolvedValue(null),
   };
   const incrementInWindow = jest.fn(async (key: string, window: number) => {
     const count = await client.incr(key);
@@ -49,5 +51,24 @@ describe("RateLimitService", () => {
     expect(client.incr).not.toHaveBeenCalled();
     await service.reset("k");
     expect(client.del).toHaveBeenCalledWith("rl:k");
+  });
+
+  it("takes one hit back, and lets it be when Redis is down", async () => {
+    const { service, client } = setup();
+
+    await service.takeBack("k");
+    expect(client.eval).toHaveBeenCalledWith(expect.stringContaining("DECR"), 1, "rl:k");
+    client.eval.mockRejectedValue(new Error("connection refused"));
+    await expect(service.takeBack("k")).resolves.toBeUndefined();
+  });
+
+  it("knows the first time from the next ones; when Redis is down it's always the first", async () => {
+    const { service, client } = setup();
+
+    await expect(service.firstInWindow("k", 60)).resolves.toBe(true);
+    await expect(service.firstInWindow("k", 60)).resolves.toBe(false);
+    expect(client.set).toHaveBeenCalledWith("rl:k", "1", "EX", 60, "NX");
+    client.set.mockRejectedValue(new Error("connection refused"));
+    await expect(service.firstInWindow("k", 60)).resolves.toBe(true);
   });
 });

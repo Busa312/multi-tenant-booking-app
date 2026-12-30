@@ -1,7 +1,7 @@
 ---
-import { contactPath, type Locale, type Messages } from "../i18n";
+import { type Locale, type Messages } from "../i18n";
 import { sectionClasses as c } from "../lib/sectionClasses";
-import { cmsUrl } from "../lib/site";
+import { cmsUrl, registerUrl } from "../lib/site";
 import MarkedText from "./MarkedText.astro";
 
 interface Props {
@@ -19,7 +19,7 @@ const { locale, t } = Astro.props;
     </h2>
     <p class={c.lead}>{t.finalCta.lead}</p>
     <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-      <a href={contactPath(locale)} class="btn btn-primary btn-lg px-8">{t.finalCta.primary}</a>
+      <a href={registerUrl(locale)} class="btn btn-primary btn-lg px-8">{t.finalCta.primary}</a>
       <a href={cmsUrl} class="btn btn-ghost btn-lg">{t.finalCta.secondary}</a>
     </div>
   </div>

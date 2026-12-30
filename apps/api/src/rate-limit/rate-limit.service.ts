@@ -7,6 +7,9 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
+/** One off a counter that's still running: DECR keeps its expiry, and one that expired isn't brought back below zero. */
+const TAKE_BACK = `if tonumber(redis.call("GET", KEYS[1]) or "0") > 0 then return redis.call("DECR", KEYS[1]) end return 0`;
+
 /**
  * R330: fixed-window counters in Redis. Fixed windows (one atomic INCR +
  * EXPIRE NX, RedisService.incrementInWindow) rather than sliding ones: a burst at a window edge can reach twice
@@ -42,6 +45,24 @@ export class RateLimitService {
       return Number((await this.redis.client.get(`rl:${key}`)) ?? 0);
     } catch {
       return 0;
+    }
+  }
+
+  /** Undoes one hit that turned out not to count. */
+  async takeBack(key: string): Promise<void> {
+    try {
+      await this.redis.client.eval(TAKE_BACK, 1, `rl:${key}`);
+    } catch {
+      // The hit stays, and expires on its own.
+    }
+  }
+
+  /** True the first time a key is seen in a window; also when Redis can't tell. */
+  async firstInWindow(key: string, windowSeconds: number): Promise<boolean> {
+    try {
+      return (await this.redis.client.set(`rl:${key}`, "1", "EX", windowSeconds, "NX")) === "OK";
+    } catch {
+      return true;
     }
   }
 

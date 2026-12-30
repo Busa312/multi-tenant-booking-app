@@ -72,3 +72,28 @@ describe("ProfessionalsController.setLogin", () => {
     await expect(setup().controller.setLogin(PRO, { active: "no" } as unknown as { active: boolean })).rejects.toThrow(BadRequestException);
   });
 });
+
+// R710: signing in looks emails up in lowercase, so that's how an invite stores them
+describe("ProfessionalsController.invite", () => {
+  const inviting = () => {
+    const create = jest.fn(async ({ data }: { data: { email: string } }) => ({ id: "u2", ...data }));
+    const tx = {
+      professional: { findUniqueOrThrow: jest.fn(async () => ({ id: PRO })) },
+      tenantUser: { findUnique: jest.fn(async () => null), create },
+    };
+    const prisma = { forTenant: (fn: (client: typeof tx) => unknown) => fn(tx) } as unknown as PrismaService;
+    const context = { current: { tenantId: TENANT } } as unknown as TenantContextService;
+    return { controller: new ProfessionalsController(prisma, context), create };
+  };
+
+  it("stores the email trimmed and in lowercase", async () => {
+    const { controller, create } = inviting();
+
+    await expect(controller.invite(PRO, { email: " Nino@Example.ge " })).resolves.toMatchObject({ email: "nino@example.ge" });
+    expect(create.mock.calls[0]?.[0].data.email).toBe("nino@example.ge");
+  });
+
+  it("refuses an empty email", async () => {
+    await expect(inviting().controller.invite(PRO, { email: "  " })).rejects.toThrow(BadRequestException);
+  });
+});

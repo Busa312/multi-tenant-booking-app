@@ -5,10 +5,10 @@ import type { LegalMessages } from "./types";
 // to another legal page. A draft for legal review: see the review doc.
 export const en: LegalMessages = {
   updated: "Last updated: {date}",
-  date: "7 December 2026",
+  date: "30 December 2026",
   related: "Other legal documents",
   footerHeading: "Legal",
-  contactConsent: "By sending this form, you accept the [[terms]] and the [[dpa]] on behalf of your business, and confirm you have read the [[businessPrivacy]].",
+  contactPrivacy: "The [[businessPrivacy]] explains how we handle them.",
   labels: {
     businessPrivacy: "Privacy Policy for Businesses",
     customerPrivacy: "End Customer Privacy Notice",
@@ -37,13 +37,19 @@ export const en: LegalMessages = {
             head: ["Information", "What we use it for", "Legal basis", "How long we keep it"],
             rows: [
               [
-                "Your name, business name, phone number and email, and optionally a message, from the contact form",
+                "Your name and email and, if you give them, your business's name, a phone number and a message, from the contact form",
                 "To reply to you and to set up your account",
                 "Steps you asked for before a contract",
                 "12 months after our last reply, unless you become a customer",
               ],
               [
-                "The business's name, workspace name (subdomain), time zone, services, team, opening hours, branches, colours and texts",
+                "Your business's name, your email, a password and, if you give it, a phone number, when you register",
+                "To confirm your email with a code, to create your account and to help you with it",
+                "Contract",
+                "An unfinished registration: 30 minutes. Otherwise while the account exists, and 30 days after it is deleted",
+              ],
+              [
+                "The business's name, address (subdomain), time zone, services, team, opening hours, branches, colours and texts",
                 "To run the business's booking site and management app",
                 "Contract",
                 "While the account exists, and 30 days after it is deleted",
@@ -94,8 +100,8 @@ export const en: LegalMessages = {
               ["Render", "Runs the application", "European Union (Frankfurt, Germany)"],
               ["Vercel", "Serves the websites and the management app", "European Union (Frankfurt, Germany), through a worldwide network"],
               ["Cloudflare", "Protects the network in front of the application", "Worldwide network"],
-              ["Upstash", "Short-lived counters and caches", "European Union (Frankfurt, Germany)"],
-              ["Resend", "Sends account emails (password resets, setup links)", "European Union (Ireland)"],
+              ["Upstash", "Short-lived counters and caches, and unfinished registrations for up to 30 minutes", "European Union (Frankfurt, Germany)"],
+              ["Resend", "Sends account emails (registration codes, password resets, setup links)", "European Union (Ireland)"],
               ["Flitt", "Card payments", "As set out in Flitt's own privacy policy"],
               ["uBill", "Sends SMS messages to businesses' customers", "Georgia"],
               ["Sentry", "Error reports, with sign-in and booking links removed", "European Union"],
@@ -353,7 +359,7 @@ export const en: LegalMessages = {
         {
           heading: "2. Accounts",
           paragraphs: [
-            "We set up the account after the business contacts us. The owner is responsible for the staff it invites, for keeping passwords secret and for what is done with its account. Tell us at once at {email} if you think someone else has used it.",
+            "A business registers on our website, or we set up the account after it contacts us. Whoever registers confirms that they may act for the business and that the details they give are correct. The owner is responsible for the staff it invites, for keeping passwords secret and for what is done with its account. Tell us at once at {email} if you think someone else has used it.",
           ],
         },
         {

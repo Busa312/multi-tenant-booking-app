@@ -40,7 +40,8 @@ export function AuthLayout({ headline, artSub, title, subtitle, onSubmit, childr
   );
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="hidden flex-col justify-between gap-12 bg-neutral p-12 text-neutral-content lg:flex">
+      {/* Stays put, one screen tall, while a form longer than the screen (registering) scrolls beside it. */}
+      <div className="sticky top-0 hidden h-dvh flex-col justify-between gap-12 overflow-hidden bg-neutral p-12 text-neutral-content lg:flex">
         <Brand size="lg" onDark />
         <div className="max-w-md">
           <p className="font-display text-5xl leading-[1.05] font-bold text-balance">{headline}</p>

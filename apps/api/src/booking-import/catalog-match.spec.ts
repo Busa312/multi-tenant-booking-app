@@ -19,10 +19,10 @@ describe("nameMatcher", () => {
   });
 
   it("refuses a name two things share rather than guess", () => {
-    expect(match("Brows")).toEqual({ problem: expect.stringContaining("more than one service") });
+    expect(match("Brows")).toEqual({ problem: { code: "ambiguous_service", values: { name: "Brows" } } });
   });
 
   it("says when nothing has the name", () => {
-    expect(match("Massage")).toEqual({ problem: 'The salon has no service called "Massage".' });
+    expect(match("Massage")).toEqual({ problem: { code: "unknown_service", values: { name: "Massage" } } });
   });
 });

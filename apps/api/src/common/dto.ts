@@ -185,7 +185,6 @@ export class SetPasswordRequestDto {
 }
 
 export class ForgotPasswordRequestDto {
-  @ApiProperty() subdomain!: string;
   @ApiProperty() email!: string;
   @ApiProperty({ required: false, enum: ["en", "ka", "ru"], description: "R310: the email's language; Georgian when absent" })
   locale?: string;
@@ -669,9 +668,20 @@ export class UpdateTenantBookingRulesRequestDto {
 }
 
 export class LoginRequestDto {
-  @ApiProperty() subdomain!: string;
   @ApiProperty() email!: string;
   @ApiProperty() password!: string;
+  @ApiPropertyOptional({ description: "R710: which business, after an answer that asked to choose one" }) tenantId?: string;
+}
+
+export class LoginBusinessDto {
+  @ApiProperty() tenantId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() subdomain!: string;
+}
+
+// R710: the email and password fit several businesses — nobody is signed in yet
+export class LoginBusinessChoiceDto {
+  @ApiProperty({ type: [LoginBusinessDto] }) businesses!: LoginBusinessDto[];
 }
 
 // R320: the session's description — the token itself is only ever in the cookie
@@ -920,4 +930,82 @@ export class TranslateResponseDto {
 
 export class TranslationConfigResponseDto {
   @ApiProperty({ description: "Whether texts can be translated; people's names always can" }) available!: boolean;
+}
+
+// R650, R720
+export class ImportBookingsRequestDto {
+  @ApiProperty() fileName!: string;
+  @ApiProperty({ description: "The file's bytes, base64: .xlsx or UTF-8 .csv, up to about 700 KB" }) data!: string;
+  @ApiProperty({ description: "false: only check, nothing is kept" }) commit!: boolean;
+  @ApiPropertyOptional({ description: "Book over clashes (R60)" }) bookOverClashes?: boolean;
+}
+
+export class ImportProblemDto {
+  @ApiProperty({ description: "An ImportProblemCode" }) code!: string;
+  @ApiPropertyOptional({ type: "object", additionalProperties: { oneOf: [{ type: "string" }, { type: "number" }] } })
+  values?: Record<string, string | number>;
+}
+
+export class ImportRowResultDto {
+  @ApiProperty({ description: "The spreadsheet's own row number" }) row!: number;
+  @ApiProperty({ enum: ["ready", "imported", "duplicate", "clash", "error"] }) outcome!: string;
+  @ApiProperty({ nullable: true, type: String, description: "Why, in English" }) message!: string | null;
+  @ApiProperty({ type: [ImportProblemDto], description: "Why, by code" }) problems!: ImportProblemDto[];
+  @ApiProperty() date!: string;
+  @ApiProperty() time!: string;
+  @ApiProperty() customer!: string;
+  @ApiProperty({ type: [String] }) services!: string[];
+  @ApiProperty({ nullable: true, type: String }) professional!: string | null;
+}
+
+export class ImportBookingsResponseDto {
+  @ApiProperty() committed!: boolean;
+  @ApiProperty({ type: [ImportRowResultDto] }) rows!: ImportRowResultDto[];
+  @ApiProperty({ type: "object", additionalProperties: { type: "number" }, description: "How many rows of each outcome" })
+  counts!: Record<string, number>;
+}
+
+// R730
+export class RegistrationAddressDto {
+  @ApiProperty({ description: '"" when nothing could be suggested' }) address!: string;
+  @ApiProperty({ enum: ["available", "taken", "reserved", "invalid"] }) state!: string;
+}
+
+export class StartRegistrationRequestDto {
+  @ApiProperty() businessName!: string;
+  @ApiProperty() subdomain!: string;
+  @ApiProperty() email!: string;
+  @ApiProperty() password!: string;
+  @ApiPropertyOptional({ nullable: true, type: String }) phone?: string | null;
+  @ApiProperty({ description: "R690: the terms version (YYYY-MM-DD) shown and accepted" }) acceptedTermsVersion!: string;
+  @ApiProperty({ enum: ["en", "ka", "ru"] }) locale!: string;
+}
+
+export class StartRegistrationResponseDto {
+  @ApiProperty() registrationId!: string;
+  @ApiProperty() expiresAt!: string;
+  @ApiProperty({ nullable: true, type: String, description: "Development without a mail provider only" }) devCode!: string | null;
+}
+
+export class ResendRegistrationCodeRequestDto {
+  @ApiProperty() registrationId!: string;
+  @ApiProperty({ enum: ["en", "ka", "ru"] }) locale!: string;
+}
+
+export class ConfirmRegistrationRequestDto {
+  @ApiProperty() registrationId!: string;
+  @ApiProperty() code!: string;
+}
+
+export class RegistrationErrorResponseDto {
+  @ApiProperty({ enum: ["registration_field"] }) code!: string;
+  @ApiProperty({ enum: ["businessName", "subdomain", "email", "password", "phone", "terms"] }) field!: string;
+  @ApiProperty({ enum: ["missing", "invalid", "reserved", "taken", "too_short", "too_long"] }) reason!: string;
+  @ApiProperty() message!: string;
+}
+
+export class RegistrationCodeErrorResponseDto {
+  @ApiProperty({ enum: ["registration_code"] }) code!: string;
+  @ApiProperty({ enum: ["wrong", "expired"] }) reason!: string;
+  @ApiProperty() message!: string;
 }

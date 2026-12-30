@@ -64,7 +64,7 @@ export class AccountDeletionService {
     }));
     if (!found.tenant || !found.user) throw new NotFoundException();
     if (!subdomainConfirmed(body?.subdomain, found.tenant.subdomain)) {
-      throw new BadRequestException({ code: "subdomain_mismatch", message: "That isn't this account's workspace name" });
+      throw new BadRequestException({ code: "subdomain_mismatch", message: "That isn't this account's address" });
     }
 
     // Counted before the check, as for login (R330): a burst of guesses can't slip past.

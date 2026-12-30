@@ -1,4 +1,5 @@
 import { MAX_IMPORT_ROWS, parseDate, parseImportTable, parseTime } from "./import-rows.js";
+import { describeProblems } from "./import-problems.js";
 import type { SheetRow } from "./import-sheet.js";
 
 const sheet = (...rows: string[][]): SheetRow[] => rows.map((cells, index) => ({ row: index + 1, cells }));
@@ -24,7 +25,7 @@ describe("parseImportTable", () => {
   it("names the required columns a header lacks", () => {
     const table = parseImportTable(sheet(["Date", "Time", "Customer name"], ["15.01.2027", "10:00", "Nino"]));
 
-    expect(table).toEqual({ ok: false, problem: expect.stringContaining("Phone, Service 1") });
+    expect(table).toEqual({ ok: false, problem: { code: "file_columns_missing", values: { columns: "phone,service1" } } });
   });
 
   it("takes the time from the date cell when Excel kept them together", () => {
@@ -37,7 +38,7 @@ describe("parseImportTable", () => {
     const table = parseImportTable(sheet(HEADER, ["", "", "", "", "", "", "", ""], ["31.02.2027", "25:00", "", "", ""]));
 
     expect(table.ok && table.rows).toHaveLength(1);
-    expect(table.ok && table.rows[0]?.problems).toEqual([
+    expect(table.ok && table.rows[0]?.problems.map((problem) => describeProblems([problem]))).toEqual([
       '"31.02.2027" isn\'t a date — write it as day.month.year, e.g. 15.01.2027.',
       '"25:00" isn\'t a time — write it as hours:minutes, e.g. 14:30.',
       "The customer's name is missing.",
@@ -49,7 +50,7 @@ describe("parseImportTable", () => {
   it("refuses a file with no bookings, or more than it takes at once", () => {
     expect(parseImportTable(sheet(HEADER)).ok).toBe(false);
     const many = Array.from({ length: MAX_IMPORT_ROWS + 1 }, () => ["15.01.2027", "10:00", "Nino", "555123456", "Manicure"]);
-    expect(parseImportTable(sheet(HEADER, ...many))).toEqual({ ok: false, problem: expect.stringContaining(`at most ${MAX_IMPORT_ROWS}`) });
+    expect(parseImportTable(sheet(HEADER, ...many))).toEqual({ ok: false, problem: { code: "file_too_many_rows", values: { count: MAX_IMPORT_ROWS + 1, max: MAX_IMPORT_ROWS } } });
   });
 });
 

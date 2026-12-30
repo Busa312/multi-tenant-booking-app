@@ -109,8 +109,8 @@ export const en: Messages = {
     title: "Up and running in an afternoon.",
     items: [
       {
-        title: "We open your account",
-        body: "Tell us about your business. We create your workspace and email you a link to set your password.", // R430
+        title: "Register your business",
+        body: "Its name, your email and a password. Your booking site’s address is ready at once.", // R730
       },
       {
         title: "Add your services and team",
@@ -163,7 +163,7 @@ export const en: Messages = {
   },
   finalCta: {
     title: { before: "Ready when", mark: "you are.", after: "" },
-    lead: "Tell us about your business and we’ll get you set up.",
+    lead: "Register in a few minutes. The first 14 days are free, no card needed.",
     primary: "Get started",
     secondary: "Sign in",
   },
@@ -174,12 +174,12 @@ export const en: Messages = {
   },
   contact: {
     meta: {
-      title: "Get started",
-      description: "Tell us about your business and we’ll set up your booking site. 14 days free.",
+      title: "Contact",
+      description: "Ask us about online booking for your business, or let us help you get set up.",
     },
-    eyebrow: "Get started",
-    title: "Tell us about your business.",
-    lead: "Leave your details and we’ll get in touch to set up your account. The first 14 days are free.",
+    eyebrow: "Contact",
+    title: "Ask us anything.",
+    lead: "Not sure it fits your business, or want help getting set up? Leave your details and we’ll get back to you.",
     name: "Your name",
     business: "Business name",
     phone: "Phone number",
@@ -193,7 +193,7 @@ export const en: Messages = {
     orEmail: "Prefer email? Write to",
     thanks: {
       title: "Thanks — we’ll be in touch.",
-      body: "We’ve got your request and will contact you soon to set up your account.",
+      body: "We’ve got your message and will get back to you soon.",
       back: "Back to the home page",
     },
     sorry: {

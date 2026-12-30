@@ -9,12 +9,13 @@ export type ContactLocale = "ka" | "en" | "ru";
 
 export interface ContactFormData {
   name: string;
-  business: string;
-  phone: string;
+  /** null = not given; so with the phone. */
+  business: string | null;
+  phone: string | null;
   email: string;
   message: string | null;
   locale: ContactLocale;
-  /** R690: the terms version the page showed — sending the form accepts it. null = an older page. */
+  /** R690: only an older copy of the page sends it: there, sending the form accepted these terms. Now null. */
   termsVersion: string | null;
 }
 
@@ -25,9 +26,11 @@ export type ParsedContactForm =
   | { kind: "invalid"; locale: ContactLocale };
 
 const LIMITS = { name: 100, business: 150, phone: 40, email: 200, message: 2000 } as const;
-const PHONE = /^\+?[0-9 ()-]{6,40}$/;
+/** Loose on purpose: a person reads it, nothing is texted to it. Also R730's optional phone. */
+export const CONTACT_PHONE = /^\+?[0-9 ()-]{6,40}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TERMS_VERSION = /^\d{4}-\d{2}-\d{2}$/;
+/** R690: a publication date, YYYY-MM-DD. */
+export const TERMS_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
@@ -47,16 +50,16 @@ export function parseContactForm(body: unknown): ParsedContactForm {
   const message = text(fields.message);
   const fits =
     name.length >= 1 && name.length <= LIMITS.name &&
-    business.length >= 1 && business.length <= LIMITS.business &&
-    PHONE.test(phone) &&
+    business.length <= LIMITS.business &&
+    (phone === "" || CONTACT_PHONE.test(phone)) &&
     email.length <= LIMITS.email && EMAIL.test(email) &&
     message.length <= LIMITS.message;
   if (!fits) return { kind: "invalid", locale };
 
-  // Not a reason to refuse: a page cached from before R690 sends none.
+  // The page no longer asks to accept the terms (R730 does); an older, cached copy still does.
   const terms = text(fields.termsVersion);
   const termsVersion = TERMS_VERSION.test(terms) ? terms : null;
-  return { kind: "valid", data: { name, business, phone, email, message: message || null, locale, termsVersion } };
+  return { kind: "valid", data: { name, business: business || null, phone: phone || null, email, message: message || null, locale, termsVersion } };
 }
 
 /** Where the visitor goes next: the marketing site's thank-you or try-again page, in their language. */

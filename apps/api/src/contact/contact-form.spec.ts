@@ -11,6 +11,15 @@ describe("parseContactForm", () => {
     });
   });
 
+  it("needs only a name and an email: a business and a phone left empty are null", () => {
+    for (const empty of ["", " ", undefined]) {
+      expect(parseContactForm({ ...FORM, business: empty, phone: empty })).toMatchObject({
+        kind: "valid",
+        data: { name: "Nino", email: "nino@example.com", business: null, phone: null },
+      });
+    }
+  });
+
   // R690
   it("keeps the version of the terms the page showed, and ignores anything that isn't one", () => {
     const valid = (termsVersion: unknown) => {
@@ -30,7 +39,7 @@ describe("parseContactForm", () => {
   it("refuses a form missing what's required, or with a field that isn't one", () => {
     for (const body of [
       { ...FORM, name: "" },
-      { ...FORM, business: " " },
+      { ...FORM, business: "x".repeat(151) },
       { ...FORM, phone: "call me" },
       { ...FORM, email: "nino-at-example" },
       // R580: the email is required — the reply and the owner's account go to it

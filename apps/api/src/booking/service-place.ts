@@ -5,6 +5,7 @@
  */
 import { BadRequestException } from "@nestjs/common";
 import type { ServicePlace, VisitPlace } from "@booking/shared-types";
+import { BookingRefusedException } from "./booking-refused.exception.js";
 
 export const ADDRESS_MAX = 200;
 export const ADDRESS_DETAILS_MAX = 100;
@@ -42,10 +43,11 @@ export function assertOfferedAt(
 ): void {
   const misplaced = lines.find((line) => !keptServiceIds.has(line.serviceId) && !offeredAt(line.place, place));
   if (misplaced) {
-    throw new BadRequestException(
-      place === "customer"
-        ? `"${misplaced.name}" isn't offered at the customer's address`
-        : `"${misplaced.name}" is only offered at the customer's address`,
+    if (place === "customer") throw new BadRequestException(`"${misplaced.name}" isn't offered at the customer's address`);
+    throw new BookingRefusedException(
+      "service_home_only",
+      { service: misplaced.name },
+      `"${misplaced.name}" is only offered at the customer's address`,
     );
   }
 }

@@ -18,8 +18,9 @@ export default defineConfig({
       // Unset: R470's starting plans, with a warning — except on Vercel, where
       // the build fails instead of printing prices that may be stale.
       API_URL: envField.string({ context: "server", access: "public", optional: true }),
-      // Where "Sign in" goes.
-      PUBLIC_CMS_URL: envField.string({ context: "client", access: "public", default: "https://cms.book-it.ge" }),
+      // Where "Sign in" and "Get started" go. Unset, this environment's own CMS
+      // (src/lib/site.ts): cms.<the site's domain>, or the local one in `astro dev`.
+      PUBLIC_CMS_URL: envField.string({ context: "client", access: "public", optional: true }),
     },
   },
   vite: {

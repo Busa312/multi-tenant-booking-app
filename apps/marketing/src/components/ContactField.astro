@@ -5,19 +5,24 @@ interface Props {
   name: string;
   type?: "text" | "tel" | "email";
   required?: boolean;
+  /** Said beside the label when the field can be left empty ("optional", in the page's language). */
+  note?: string;
   maxlength: number;
   autocomplete: string;
   placeholder?: string;
   pattern?: string;
 }
 
-const { label, name, type = "text", required = false, maxlength, autocomplete, placeholder, pattern } = Astro.props;
+const { label, name, type = "text", required = false, note, maxlength, autocomplete, placeholder, pattern } = Astro.props;
 ---
 
 <label class="flex flex-col gap-2">
-  <span class="text-sm font-medium">{label}</span>
+  <span class="text-sm font-medium">
+    {label}
+    {note && <span class="font-normal text-base-content/50"> · {note}</span>}
+  </span>
   <input
-    class="input input-lg w-full"
+    class="input input-lg mt-auto w-full"
     name={name}
     type={type}
     required={required}

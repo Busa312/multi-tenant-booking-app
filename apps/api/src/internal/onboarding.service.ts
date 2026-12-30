@@ -6,6 +6,7 @@ import type { AdminTenantSummary, OnboardTenantRequest, OnboardTenantResponse } 
 import { TRIAL_MS } from "../billing/billing-config.js";
 import { DEFAULT_PLAN } from "../billing/plans.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { normalizeLoginEmail } from "../common/login-email.js";
 import { isValidTimezone } from "../common/timezone.js";
 import { MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH } from "../booking/booking-rules.js";
 import { issueInviteToken } from "../auth/invite-token.js";
@@ -23,9 +24,19 @@ const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export const RESERVED_SUBDOMAINS = new Set([
   "www", "api", "cms", "admin", "app", "mail", "email", "smtp", "ftp", "static", "assets", "cdn",
   "docs", "help", "support", "status", "blog", "dev", "staging", "test", "demo", "internal",
+  // R730: anyone can ask for one now, so nothing that could pass for the platform itself
+  "book-it", "bookit", "login", "signin", "register", "signup", "account", "accounts", "billing", "pay",
+  "payment", "payments", "secure", "security", "contact", "terms", "privacy", "legal", "webmail", "ns1", "ns2", "mx",
 ]);
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Why a subdomain can't be used; null when it can (it may still be taken). */
+export function subdomainProblem(subdomain: string): "invalid" | "reserved" | null {
+  if (!SUBDOMAIN.test(subdomain)) return "invalid";
+  return RESERVED_SUBDOMAINS.has(subdomain) ? "reserved" : null;
+}
+
+export const MAX_BUSINESS_NAME = 120;
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
@@ -43,22 +54,23 @@ export function validateOnboarding(input: OnboardTenantRequest): ValidOnboarding
   const name = text(input?.name);
   const timezone = text(input?.timezone);
   const subdomain = text(input?.subdomain);
-  const ownerEmail = text(input?.ownerEmail).toLowerCase();
+  const ownerEmail = normalizeLoginEmail(input?.ownerEmail);
   const ownerPassword = typeof input?.ownerPassword === "string" ? input.ownerPassword : "";
   const emailSetupLink = input?.emailSetupLink === true;
 
-  if (!name || name.length > 120) {
-    throw new BadRequestException("name is required (at most 120 characters)");
+  if (!name || name.length > MAX_BUSINESS_NAME) {
+    throw new BadRequestException(`name is required (at most ${MAX_BUSINESS_NAME} characters)`);
   }
   if (!isValidTimezone(timezone)) {
     throw new BadRequestException(`timezone must be a valid IANA zone, e.g. "Asia/Tbilisi" — received "${timezone}"`);
   }
-  if (!SUBDOMAIN.test(subdomain)) {
+  const problem = subdomainProblem(subdomain);
+  if (problem === "invalid") {
     throw new BadRequestException(
       "subdomain must be lowercase letters, digits and hyphens (not at the start or end), at most 63 characters",
     );
   }
-  if (RESERVED_SUBDOMAINS.has(subdomain)) {
+  if (problem === "reserved") {
     throw new BadRequestException(`subdomain "${subdomain}" is reserved`);
   }
   if (!EMAIL.test(ownerEmail)) {
@@ -75,6 +87,19 @@ export function validateOnboarding(input: OnboardTenantRequest): ValidOnboarding
     throw new BadRequestException(`ownerPassword must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_BYTES} characters`);
   }
   return { name, timezone, subdomain, ownerEmail, owner: { password: ownerPassword } };
+}
+
+/** A business ready to be created: checked, and its owner's password already hashed. */
+export interface NewTenant {
+  name: string;
+  timezone: string;
+  subdomain: string;
+  ownerEmail: string;
+  passwordHash: string;
+  /** R430: the owner chooses a password through a link instead. */
+  invite?: { hash: string; expiresAt: Date };
+  /** R730: the owner registered it, accepting these terms (R690). */
+  selfRegistration?: { phone: string | null; termsVersion: string };
 }
 
 /**
@@ -97,11 +122,43 @@ export class OnboardingService {
     const invite = "emailSetupLink" in input.owner ? issueInviteToken() : null;
     const passwordHash = await bcrypt.hash("password" in input.owner ? input.owner.password : randomBytes(16).toString("hex"), 10);
 
-    let created: Omit<OnboardTenantResponse, "setupLink">;
+    const created = await this.createTenant({
+      name: input.name,
+      timezone: input.timezone,
+      subdomain: input.subdomain,
+      ownerEmail: input.ownerEmail,
+      passwordHash,
+      ...(invite ? { invite } : {}),
+    });
+
+    // Sent after the commit: an email must never announce a salon that was rolled back.
+    const setupLink = invite
+      ? await this.setupLinks.deliver({
+          tenantId: created.tenantId,
+          salonName: input.name,
+          email: created.ownerEmail,
+          token: invite.token,
+          expiresAt: invite.expiresAt,
+          firstTime: true,
+        })
+      : null;
+    return { ...created, setupLink };
+  }
+
+  /** The business, its owner and its trial, all or nothing; 409 when the subdomain is taken. */
+  async createTenant(input: NewTenant): Promise<Omit<OnboardTenantResponse, "setupLink">> {
+    const { invite, selfRegistration } = input;
     try {
-      created = await this.prisma.client.$transaction(async (tx) => {
+      return await this.prisma.client.$transaction(async (tx) => {
         const tenant = await tx.tenant.create({
-          data: { name: input.name, timezone: input.timezone, subdomain: input.subdomain },
+          data: {
+            name: input.name,
+            timezone: input.timezone,
+            subdomain: input.subdomain,
+            ...(selfRegistration
+              ? { selfRegisteredAt: new Date(), contactPhone: selfRegistration.phone, termsVersion: selfRegistration.termsVersion }
+              : {}),
+          },
         });
 
         await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.id}, true)`;
@@ -110,7 +167,7 @@ export class OnboardingService {
           data: {
             tenantId: tenant.id,
             email: input.ownerEmail,
-            passwordHash,
+            passwordHash: input.passwordHash,
             role: "owner",
             ...(invite ? { inviteTokenHash: invite.hash, inviteTokenExpiresAt: invite.expiresAt } : {}),
           },
@@ -134,20 +191,13 @@ export class OnboardingService {
       }
       throw err;
     }
+  }
 
-    // Sent after the commit: an email must never announce a salon that was rolled back.
-    const setupLink = invite
-      ? await this.setupLinks.deliver({
-          tenantId: created.tenantId,
-          salonName: input.name,
-          workspace: created.subdomain,
-          email: created.ownerEmail,
-          token: invite.token,
-          expiresAt: invite.expiresAt,
-          firstTime: true,
-        })
-      : null;
-    return { ...created, setupLink };
+  /** R730: which of these subdomains belong to a business already (a deleted one keeps its own until erased, R660). */
+  async takenSubdomains(subdomains: string[]): Promise<Set<string>> {
+    if (subdomains.length === 0) return new Set();
+    const tenants = await this.prisma.client.tenant.findMany({ where: { subdomain: { in: subdomains } }, select: { subdomain: true } });
+    return new Set(tenants.map((tenant) => tenant.subdomain));
   }
 
   /**
@@ -167,6 +217,9 @@ export class OnboardingService {
         onboardingDismissedAt: true,
         deletionRequestedAt: true,
         deletionRequestedBy: true,
+        selfRegisteredAt: true,
+        contactPhone: true,
+        termsVersion: true,
       },
     });
     return tenants.map((tenant) => ({
@@ -178,6 +231,8 @@ export class OnboardingService {
       setup: tenant.onboardingFinishedAt ? "finished" : tenant.onboardingDismissedAt ? "hidden" : "in_progress",
       // R660: deleted, and restorable until erased
       deletion: serializeAccountDeletion(tenant.deletionRequestedAt, tenant.deletionRequestedBy),
+      // R730
+      selfRegistration: tenant.selfRegisteredAt ? { phone: tenant.contactPhone, termsVersion: tenant.termsVersion } : null,
     }));
   }
 }

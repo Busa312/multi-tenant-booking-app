@@ -35,6 +35,7 @@ import type {
   ReorderServiceCategoriesRequest,
   ReorderServicesRequest,
   TranslateRequest,
+  ImportBookingsRequest,
 } from "@booking/shared-types";
 import { cmsApiClient } from "./api.js";
 
@@ -294,6 +295,12 @@ export const cachedApi = {
   updateAppointmentStatus: (id: string, payload: UpdateAppointmentStatusRequest) =>
     mutating(cmsApiClient.updateAppointmentStatus(id, payload), ["appointments"]),
   cancelAppointment: (id: string) => mutating(cmsApiClient.cancelAppointment(id), ["appointments"]),
+  // R720: a check changes nothing; an import is many bookings at once
+  importBookings: (payload: ImportBookingsRequest) =>
+    payload.commit
+      ? mutating(cmsApiClient.importBookings(payload), [...APPOINTMENT_WRITE, "appointments"])
+      : cmsApiClient.importBookings(payload),
+  getImportTemplate: (lang: CmsLang) => cmsApiClient.getImportTemplate(lang),
   getProfessionalUpcomingCount: (id: string) => cmsApiClient.getProfessionalUpcomingCount(id),
   listAppointments: (query: CmsAppointmentListQuery = {}) => cmsApiClient.listAppointments(query),
   // R370: never cached — it's the page's live numbers, and cheap to recompute

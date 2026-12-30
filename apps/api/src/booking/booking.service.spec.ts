@@ -569,6 +569,16 @@ describe("BookingService.create", () => {
 
       expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
     });
+
+    // R650: an import's check is rolled back, so it has nothing to queue for
+    it("takes no lock for a booking that is only tried, and still checks it", async () => {
+      const { service, tx, availability } = setup();
+
+      await service.createIn(tx as never, createInput(), { lockDay: false });
+
+      expect(tx.$executeRaw).not.toHaveBeenCalled();
+      expect(availability.findConflictsIn).toHaveBeenCalled();
+    });
   });
 
   // R180: the rule is that a booking can never end up at a branch

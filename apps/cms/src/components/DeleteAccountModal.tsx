@@ -11,7 +11,7 @@ import { Alert, Button, Field, TextInput } from "./ui/index.js";
 const DAY_MS = 24 * 60 * 60_000;
 
 interface DeleteAccountModalProps {
-  /** The account's workspace name, typed again to confirm. */
+  /** The account's address (subdomain), typed again to confirm. */
   subdomain: string;
   timezone: string;
   /** Paid time not yet used (ISO), if any: it isn't refunded, and cancelling instead keeps it. */
@@ -24,7 +24,7 @@ interface DeleteAccountModalProps {
 /**
  * R660: deleting the business account. Says what happens at once and when
  * it's erased for good, how many customers are still booked (they aren't
- * told), and asks for the workspace name and the owner's password.
+ * told), and asks for its address (subdomain) and the owner's password.
  */
 export function DeleteAccountModal({ subdomain, timezone, paidThrough, onClose, onDeleted }: DeleteAccountModalProps) {
   const { t, lang } = useI18n();

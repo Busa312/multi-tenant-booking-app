@@ -1,14 +1,17 @@
 import { BadRequestException, ConflictException, HttpException, Injectable, Logger } from "@nestjs/common";
 import type {
-  AdminImportBookingsRequest,
-  AdminImportBookingsResponse,
+  ImportBookingsRequest,
+  ImportBookingsResponse,
   BookingConflict,
   BookingConflictResponse,
+  ImportProblem,
   ImportRowOutcome,
   ImportRowResult,
 } from "@booking/shared-types";
 import type { Prisma } from "../../generated/prisma/index.js";
 import { AvailabilityService } from "../booking/availability.service.js";
+import { BookingRefusedException } from "../booking/booking-refused.exception.js";
+import { lockBookingDay } from "../booking/booking-lock.js";
 import { BookingService } from "../booking/booking.service.js";
 import { phoneKey } from "../common/phone-key.js";
 import { parseTimeOfDay, zonedTimeToUtc } from "../common/timezone.js";
@@ -16,14 +19,18 @@ import { toSmsNumber } from "../notifications/sms-number.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { TenantContextService } from "../tenant/tenant-context.service.js";
 import { nameMatcher, type MatchResult, type NamedItem } from "./catalog-match.js";
-import { parseImportTable, type ParsedRow } from "./import-rows.js";
+import { ImportFileException, describeProblems } from "./import-problems.js";
+import { parseImportTable, type ParsedRow, type TemplateLang } from "./import-rows.js";
 import { readSheet } from "./import-sheet.js";
 import { buildImportTemplate } from "./import-template.js";
 
 /** The request body's limit is 1 MiB, so a file up to ~700 KB (base64 inflates by a third) — far beyond 1000 bookings. */
 const MAX_FILE_CHARS = 1_000_000;
-/** Every row is tried in one transaction; a full file of 1000 takes well under this. */
-const IMPORT_TIMEOUT_MS = 120_000;
+/** A check tries every row in one transaction; a full file of 1000 takes well under this. */
+const CHECK_TIMEOUT_MS = 120_000;
+/** Bookings of one day written per transaction: a fraction of a second, which is how long a customer booking that day may wait. */
+const BATCH_ROWS = 25;
+const BATCH_TIMEOUT_MS = 30_000;
 
 interface Professional extends NamedItem {
   isActive: boolean;
@@ -48,12 +55,14 @@ class CheckOnly extends Error {
 
 /**
  * R650: a business's upcoming bookings, from a spreadsheet the platform admin
- * uploads. Every row goes through the same path as a booking staff enter in
+ * — or, in the CMS, the owner (R720) — uploads. Every row goes through the same path as a booking staff enter in
  * the CMS (`BookingService.createIn`: services and who does them, the branch,
- * the day lock, clashes as R60 warnings), all in one transaction: a check
- * rolls it back, an import commits it. Rows the file gets wrong are reported,
- * never guessed at, and a booking already in the calendar is skipped, so the
- * same file can be imported again after fixing a few rows.
+ * clashes as R60 warnings), a day at a time. A check is one transaction that
+ * is rolled back and takes no day lock; an import commits small batches, each
+ * of one day behind that day's lock (R260), so a business that is open for
+ * bookings stays open meanwhile. Rows the file gets wrong are reported, never
+ * guessed at, and a booking already in the calendar is skipped, so the same
+ * file can be imported again after fixing a few rows, or after a failure.
  */
 @Injectable()
 export class BookingImportService {
@@ -67,7 +76,7 @@ export class BookingImportService {
   ) {}
 
   /** The business's template, with its own services, professionals and branches in the dropdowns. */
-  async template(): Promise<{ fileName: string; file: Buffer }> {
+  async template(lang: TemplateLang = "ka"): Promise<{ fileName: string; file: Buffer }> {
     const { tenantId } = this.tenantContext.current;
     const { subdomain, services, professionals, branches } = await this.prisma.forTenant(async (tx) => ({
       subdomain: (await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { subdomain: true } })).subdomain,
@@ -79,44 +88,83 @@ export class BookingImportService {
       services: services.map((s) => s.name),
       professionals: professionals.map((p) => p.name),
       branches: branches.map((b) => b.name),
-    });
+    }, lang);
     return { fileName: `bookings-${subdomain}.xlsx`, file };
   }
 
-  async run(request: AdminImportBookingsRequest): Promise<AdminImportBookingsResponse> {
+  async run(request: ImportBookingsRequest): Promise<ImportBookingsResponse> {
     const commit = request?.commit;
     const override = request?.bookOverClashes ?? false;
     if (typeof commit !== "boolean") throw new BadRequestException("commit must be true or false");
     if (typeof override !== "boolean") throw new BadRequestException("bookOverClashes must be true or false");
-    if (typeof request.data !== "string" || request.data === "") throw new BadRequestException("Choose a file first.");
-    if (request.data.length > MAX_FILE_CHARS) throw new BadRequestException("The file is too big. Split it into smaller files.");
+    if (typeof request.data !== "string" || request.data === "") throw new ImportFileException({ code: "file_missing" });
+    if (request.data.length > MAX_FILE_CHARS) throw new ImportFileException({ code: "file_too_big" });
 
     const table = parseImportTable(await readSheet(Buffer.from(request.data, "base64")));
-    if (!table.ok) throw new BadRequestException(table.problem);
+    if (!table.ok) throw new ImportFileException(table.problem);
     const catalog = await this.loadCatalog();
     const { tenantId } = this.tenantContext.current;
 
-    let rows: ImportRowResult[];
-    try {
-      rows = await this.prisma.forTenant(
-        async (tx) => {
-          const seen = new Map<string, number>();
-          const results: ImportRowResult[] = [];
-          for (const row of table.rows) results.push(await this.importRow(tx, row, catalog, { commit, override, seen }));
-          if (!commit) throw new CheckOnly(results);
-          return results;
-        },
-        { timeoutMs: IMPORT_TIMEOUT_MS },
-      );
-    } catch (error) {
-      if (!(error instanceof CheckOnly)) throw error;
-      rows = error.rows;
-    }
+    const batches = dayBatches(table.rows);
+    const found = commit ? await this.importBatches(batches, catalog, override) : await this.checkBatches(batches, catalog, override);
+    // Tried a day at a time, answered in the file's order.
+    const rows = found.sort((a, b) => a.row - b.row);
 
     const counts: Record<ImportRowOutcome, number> = { ready: 0, imported: 0, duplicate: 0, clash: 0, error: 0 };
     for (const row of rows) counts[row.outcome]++;
     if (commit) this.logger.log(`imported ${counts.imported} bookings into ${tenantId} (${rows.length} rows; ${JSON.stringify(counts)})`);
     return { committed: commit, rows, counts };
+  }
+
+  /** Every row as the import would try it, each seeing the ones before it; then nothing is kept. */
+  private async checkBatches(batches: ParsedRow[][], catalog: Catalog, override: boolean): Promise<ImportRowResult[]> {
+    const seen = new Map<string, number>();
+    try {
+      return await this.prisma.forTenant(
+        async (tx) => {
+          const results: ImportRowResult[] = [];
+          for (const row of batches.flat()) results.push(await this.importRow(tx, row, catalog, { commit: false, override, seen }));
+          throw new CheckOnly(results);
+        },
+        { timeoutMs: CHECK_TIMEOUT_MS },
+      );
+    } catch (error) {
+      if (error instanceof CheckOnly) return error.rows;
+      throw error;
+    }
+  }
+
+  /**
+   * One day's lock per transaction, so an import can't deadlock with a booking
+   * or with another import. If one fails, what was imported before it stays and
+   * is reported; the rest is marked as not imported.
+   */
+  private async importBatches(batches: ParsedRow[][], catalog: Catalog, override: boolean): Promise<ImportRowResult[]> {
+    const { tenantId } = this.tenantContext.current;
+    const seen = new Map<string, number>();
+    const results: ImportRowResult[] = [];
+    for (const [index, batch] of batches.entries()) {
+      const date = batch[0]?.date;
+      try {
+        results.push(
+          ...(await this.prisma.forTenant(
+            async (tx) => {
+              if (date) await lockBookingDay(tx, tenantId, date);
+              const done: ImportRowResult[] = [];
+              for (const row of batch) done.push(await this.importRow(tx, row, catalog, { commit: true, override, seen }));
+              return done;
+            },
+            { timeoutMs: BATCH_TIMEOUT_MS },
+          )),
+        );
+      } catch (error) {
+        if (!results.some((row) => row.outcome === "imported")) throw error;
+        this.logger.error(`import into ${tenantId} stopped partway: ${(error as Error).message}`);
+        const left = batches.slice(index).flat();
+        return [...results, ...left.map((row) => rowResult(row, "error", [{ code: "not_imported" }]))];
+      }
+    }
+    return results;
   }
 
   private async importRow(
@@ -125,21 +173,12 @@ export class BookingImportService {
     catalog: Catalog,
     run: { commit: boolean; override: boolean; seen: Map<string, number> },
   ): Promise<ImportRowResult> {
-    const result = (outcome: ImportRowOutcome, message: string | null, professional: string | null = row.professional || null): ImportRowResult => ({
-      row: row.row,
-      outcome,
-      message,
-      date: row.date,
-      time: row.time,
-      customer: row.customer,
-      services: row.services,
-      professional,
-    });
+    const result = (outcome: ImportRowOutcome, problems: ImportProblem[] = [], professional?: string | null) => rowResult(row, outcome, problems, professional);
     const problems = [...row.problems];
 
     // R400: a customer is their phone; one that can't be texted gets no reminder (R610) either.
     if (row.phone && toSmsNumber(row.phone) === null) {
-      problems.push(`"${row.phone}" isn't a phone number that can be texted: give a Georgian mobile (5XX XX XX XX) or the country code (+995 …).`);
+      problems.push({ code: "phone_invalid", values: { value: row.phone } });
     }
     const services = row.services.map((name) => catalog.services(name));
     for (const match of services) if ("problem" in match) problems.push(match.problem);
@@ -157,26 +196,26 @@ export class BookingImportService {
       locationId = catalog.activeBranches[0]?.id ?? null;
     } else if (catalog.activeBranches.length > 1) {
       locationId = named?.locationId ?? null;
-      if (!locationId) problems.push("The branch is missing: the business has several.");
+      if (!locationId) problems.push({ code: "branch_missing" });
     }
 
     let startAt: Date | null = null;
     if (row.date && row.time) {
       startAt = zonedTimeToUtc(row.date, parseTimeOfDay(row.time), catalog.timezone);
-      if (startAt.getTime() < Date.now()) problems.push("It's in the past: only upcoming bookings are imported.");
+      if (startAt.getTime() < Date.now()) problems.push({ code: "in_the_past" });
     }
-    if (problems.length > 0 || !startAt) return result("error", problems.join(" "));
+    if (problems.length > 0 || !startAt) return result("error", problems);
 
     // Already in the calendar, or earlier in this file: skipped, so a file can be imported twice.
     const key = `${phoneKey(row.phone)} ${startAt.toISOString()}`;
     const earlier = run.seen.get(key);
-    if (earlier !== undefined) return result("duplicate", `Same customer and time as row ${earlier}.`);
+    if (earlier !== undefined) return result("duplicate", [{ code: "duplicate_in_file", values: { row: earlier } }]);
     run.seen.set(key, row.row);
     const existing = await tx.appointment.findFirst({
       where: { tenantId: this.tenantContext.current.tenantId, phoneKey: phoneKey(row.phone), startAt, status: { not: "cancelled" } },
       select: { id: true },
     });
-    if (existing) return result("duplicate", "Already in the calendar.");
+    if (existing) return result("duplicate", [{ code: "duplicate_in_calendar" }]);
 
     const serviceIds = services.map((match) => ("item" in match ? match.item.id : ""));
     try {
@@ -185,7 +224,7 @@ export class BookingImportService {
         named?.id ?? (await this.availability.pickProfessionalAtIn(tx, { serviceIds, locationId, date: row.date, time: row.time }));
       if (!professionalId) {
         // Not a clash: booking over clashes can't help when there's nobody to book it with.
-        return result("error", "Nobody who does these services is free then. Name a professional to book it anyway.", null);
+        return result("error", [{ code: "nobody_free" }], null);
       }
       const { appointment } = await this.booking.createIn(tx, {
         serviceIds,
@@ -199,14 +238,15 @@ export class BookingImportService {
         // Entered on the owner's behalf: a staff booking, not an online one (R370 counts those).
         createdByUserId: catalog.ownerUserId,
         override: run.override,
-      });
-      return result(run.commit ? "imported" : "ready", null, appointment.professional?.name ?? null);
+      }, { lockDay: run.commit });
+      return result(run.commit ? "imported" : "ready", [], appointment.professional?.name ?? null);
     } catch (error) {
       if (error instanceof ConflictException) {
         const body = error.getResponse() as Partial<BookingConflictResponse>;
-        if (body.code === "booking_conflict") return result("clash", describeConflicts(body.conflicts ?? []));
+        if (body.code === "booking_conflict") return result("clash", clashProblems(body.conflicts ?? [], named?.name ?? ""));
       }
-      if (error instanceof HttpException) return result("error", httpMessage(error));
+      if (error instanceof BookingRefusedException) return result("error", [{ code: error.code, values: error.values }]);
+      if (error instanceof HttpException) return result("error", [{ code: "other", values: { reason: httpMessage(error) } }]);
       throw error;
     }
   }
@@ -234,20 +274,37 @@ export class BookingImportService {
   }
 }
 
-const CONFLICT_TEXT: Record<BookingConflict["type"], string> = {
-  appointment: "overlaps another booking",
-  outside_business_hours: "is outside working hours",
-  time_off: "falls in time off",
-  hold: "overlaps a time a customer is booking online",
-};
+/** The rows a day at a time, in the file's order within a day, and at most BATCH_ROWS together. Rows without a date come first. */
+export function dayBatches(rows: readonly ParsedRow[]): ParsedRow[][] {
+  const days = new Map<string, ParsedRow[]>();
+  for (const row of rows) days.set(row.date, [...(days.get(row.date) ?? []), row]);
+  return [...days.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([, day]) => Array.from({ length: Math.ceil(day.length / BATCH_ROWS) }, (_, index) => day.slice(index * BATCH_ROWS, (index + 1) * BATCH_ROWS)));
+}
 
-/** R60's warnings, as one sentence. */
-function describeConflicts(conflicts: readonly BookingConflict[]): string {
-  const parts = [...new Set(conflicts.map((conflict) => {
-    const who = conflict.professionalName ? `${conflict.professionalName} ` : "";
-    return `${who}${CONFLICT_TEXT[conflict.type]}`;
-  }))];
-  return parts.length > 0 ? `Clash: ${parts.join("; ")}.` : "Clash with the calendar.";
+function rowResult(row: ParsedRow, outcome: ImportRowOutcome, problems: ImportProblem[], professional: string | null = row.professional || null): ImportRowResult {
+  return {
+    row: row.row,
+    outcome,
+    message: describeProblems(problems),
+    problems,
+    date: row.date,
+    time: row.time,
+    customer: row.customer,
+    services: row.services,
+    professional,
+  };
+}
+
+/** R60's warnings, each said once. */
+function clashProblems(conflicts: readonly BookingConflict[], professional: string): ImportProblem[] {
+  const byText = new Map<string, ImportProblem>();
+  for (const conflict of conflicts) {
+    const name = conflict.professionalName ?? professional;
+    byText.set(`${conflict.type} ${name}`, { code: `clash_${conflict.type}`, values: { professional: name } });
+  }
+  return [...byText.values()];
 }
 
 function httpMessage(error: HttpException): string {

@@ -12,7 +12,7 @@ interface SetupStepLiveProps {
 const NEEDED_TO_BOOK = ["hours", "services", "team"] as const;
 
 /**
- * R420 step 6: the booking site's address to share, a test booking, and —
+ * R420 step 7: the booking site's address to share, a test booking, and —
  * when something essential was skipped — what still stands between the salon
  * and its first online booking.
  */

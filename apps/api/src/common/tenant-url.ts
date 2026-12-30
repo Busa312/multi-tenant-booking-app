@@ -23,6 +23,24 @@ export interface SiteAddressSettings {
   baseDomain?: string;
 }
 
+const bareDomain = (domain: string | undefined): string =>
+  (domain ?? "").trim().toLowerCase().replace(/^\.+|\/+$/g, "").replace(/:\d+$/, "");
+
+/**
+ * The subdomain a booking-site host names: `<subdomain>` directly under the
+ * platform's own domain, or under localhost while developing. Null for any
+ * other host — someone's own domain names no subdomain, whatever its first
+ * part says. Without a configured domain only localhost has any.
+ */
+export function siteSubdomain(hostname: string, baseDomain: string | undefined): string | null {
+  for (const base of [bareDomain(baseDomain), "localhost"]) {
+    if (!base || !hostname.endsWith(`.${base}`)) continue;
+    const label = hostname.slice(0, -(base.length + 1));
+    if (label && !label.includes(".")) return label;
+  }
+  return null;
+}
+
 /**
  * A salon's booking-site origin when no request tells us its host (the
  * reminder scheduler): its verified custom domain, else its subdomain. Locally

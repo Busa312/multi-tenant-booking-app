@@ -24,7 +24,7 @@ import { BookingsDayTable } from "../components/BookingsDayTable.js";
 import { BookingsWeekGrid } from "../components/BookingsWeekGrid.js";
 import { BookingsMonthGrid } from "../components/BookingsMonthGrid.js";
 import { CardSkeleton } from "../components/CardSkeleton.js";
-import { type ActionMenuItem, Alert, Button, TextInput } from "../components/ui/index.js";
+import { type ActionMenuItem, Alert, Button, ButtonLink, TextInput } from "../components/ui/index.js";
 import { formatPhone } from "../lib/formatPhone.js";
 import { customerName } from "../lib/customerName.js";
 
@@ -331,9 +331,17 @@ export function BookingsPage() {
             ))}
           </div>
 
-          <Button className="w-full sm:ml-auto sm:w-auto" icon="add" disabled={!context || !date} onClick={() => setCreateOpen(true)}>
-            {t("bookings.add")}
-          </Button>
+          <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+            {/* R720 */}
+            {role === "owner" && (
+              <ButtonLink to="/bookings/import" variant="secondary" icon="upload">
+                {t("bookings.import")}
+              </ButtonLink>
+            )}
+            <Button className="flex-1" icon="add" disabled={!context || !date} onClick={() => setCreateOpen(true)}>
+              {t("bookings.add")}
+            </Button>
+          </div>
         </div>
 
         {error && <Alert>{error}</Alert>}
