@@ -21,6 +21,7 @@ import { SetupStepLocations } from "../components/SetupStepLocations.js";
 import { SetupStepHours } from "../components/SetupStepHours.js";
 import { SetupStepServices } from "../components/SetupStepServices.js";
 import { SetupStepTeam } from "../components/SetupStepTeam.js";
+import { SetupStepBookings } from "../components/SetupStepBookings.js";
 import { SetupStepSite } from "../components/SetupStepSite.js";
 import { SetupStepLive } from "../components/SetupStepLive.js";
 import { Alert, Button, Card } from "../components/ui/index.js";
@@ -37,7 +38,7 @@ interface SetupData {
 
 /**
  * R420: the owner's guided setup — locations, opening hours, services, team,
- * booking site, going live. Each step reuses the form the rest of the CMS
+ * existing bookings, booking site, going live. Each step reuses the form the rest of the CMS
  * uses, and every step can be skipped and reopened. What counts as done comes
  * from the API, which reads it from the salon's data.
  */
@@ -166,6 +167,12 @@ export function SetupPage() {
                     onChanged={() => void load()}
                   />
                 )}
+                {current === "bookings" && (
+                  <SetupStepBookings
+                    ready={data.services.some((service) => service.isActive) && data.professionals.some((professional) => professional.isActive)}
+                    onImported={() => void load()}
+                  />
+                )}
                 {current === "site" && <SetupStepSite siteUrl={data.siteUrl} />}
                 {current === "live" && <SetupStepLive status={data.status} siteUrl={data.siteUrl} />}
               </div>
@@ -176,9 +183,11 @@ export function SetupPage() {
                 skipLabel={
                   current === "locations"
                     ? t("setup.skipLocations")
-                    : current === "site"
-                      ? t("setup.skipSite")
-                      : undefined
+                    : current === "bookings"
+                      ? t("setup.skipBookings")
+                      : current === "site"
+                        ? t("setup.skipSite")
+                        : undefined
                 }
                 busy={busy}
                 onSkip={() => void skip(current)}

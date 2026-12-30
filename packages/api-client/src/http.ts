@@ -35,7 +35,8 @@ export interface ApiClientOptions {
 export class HttpClient {
   constructor(private readonly options: ApiClientOptions) {}
 
-  async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  /** The answer itself, once it's known to be a success. */
+  private async send(path: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
     // Only set when there's a body: Fastify's default JSON parser rejects a
     // request that declares application/json but sends an empty body
@@ -66,7 +67,11 @@ export class HttpClient {
       const body = await res.json().catch(() => undefined);
       throw new ApiError(res.status, body);
     }
+    return res;
+  }
 
+  async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const res = await this.send(path, init);
     // Nest's default success status for DELETE/PATCH is 200, not 204 — an
     // empty body isn't limited to 204 (confirmed: DELETE /cms/professionals/:id
     // returns 200 with content-length 0), so check the actual body rather
@@ -81,6 +86,11 @@ export class HttpClient {
 
   get<T>(path: string) {
     return this.request<T>(path, { method: "GET" });
+  }
+
+  /** A file, rather than JSON. */
+  async getFile(path: string): Promise<Blob> {
+    return (await this.send(path, { method: "GET" })).blob();
   }
 
   post<T>(path: string, body?: unknown) {

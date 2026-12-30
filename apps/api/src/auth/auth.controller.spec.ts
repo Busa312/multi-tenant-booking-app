@@ -33,7 +33,7 @@ describe("AuthController", () => {
   it("puts the token in the httpOnly cookie and answers with the session only", async () => {
     const { controller, reply, asReply } = setup();
 
-    const body = await controller.login({ subdomain: "demo", email: "a@b.c", password: "x" }, asReply);
+    const body = await controller.login({ email: "a@b.c", password: "x" }, asReply);
 
     expect(body).toEqual(session);
     expect(JSON.stringify(body)).not.toContain("the.jwt");
@@ -42,6 +42,16 @@ describe("AuthController", () => {
       "the.jwt",
       expect.objectContaining({ httpOnly: true, sameSite: "strict", path: "/cms" }),
     );
+  });
+
+  // R710
+  it("sets no cookie when the login fits several businesses: nobody is signed in yet", async () => {
+    const { controller, auth, reply, asReply } = setup();
+    const choice = { businesses: [{ tenantId: "t1", name: "Vake", subdomain: "vake" }, { tenantId: "t2", name: "Saburtalo", subdomain: "saburtalo" }] };
+    auth.login.mockResolvedValue(choice);
+
+    await expect(controller.login({ email: "a@b.c", password: "x" }, asReply)).resolves.toEqual(choice);
+    expect(reply.setCookie).not.toHaveBeenCalled();
   });
 
   it("signs in the same way after a password reset", async () => {

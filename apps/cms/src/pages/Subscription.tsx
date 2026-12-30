@@ -47,7 +47,7 @@ export function SubscriptionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [overview, setOverview] = useState<SubscriptionOverview | null>(null);
   const [timezone, setTimezone] = useState("Asia/Tbilisi");
-  // R660: the workspace name the delete form asks for, and whether that form is open.
+  // R660: the address (subdomain) the delete form asks for, and whether that form is open.
   const [subdomain, setSubdomain] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { logout } = useAuth();

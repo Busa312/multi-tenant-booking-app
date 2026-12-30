@@ -132,7 +132,7 @@ describe("OnboardingService.onboardTenant", () => {
     expect(data.inviteTokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(data.inviteTokenHash).not.toBe(link.token);
     expect(data.inviteTokenExpiresAt).toEqual(link.expiresAt);
-    expect(link).toMatchObject({ tenantId: "t1", salonName: "Salon Rustaveli", workspace: "rustaveli", email: "owner@example.ge", firstTime: true });
+    expect(link).toMatchObject({ tenantId: "t1", salonName: "Salon Rustaveli", email: "owner@example.ge", firstTime: true });
     expect(created.setupLink).toMatchObject({ emailed: true, url: null });
   });
 

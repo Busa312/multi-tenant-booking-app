@@ -14,6 +14,7 @@ const salon = (
   createdAt: "2026-12-01T00:00:00.000Z",
   setup: "finished",
   deletion: null,
+  selfRegistration: null,
   ...over,
   subscription: {
     status: "active",

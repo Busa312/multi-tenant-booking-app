@@ -1,3 +1,5 @@
+import type { ImportProblem } from "@booking/shared-types";
+
 /** Something the salon named: a service, a professional or a branch, with its translations (R160). */
 export interface NamedItem {
   id: string;
@@ -5,7 +7,7 @@ export interface NamedItem {
   nameI18n: unknown;
 }
 
-export type MatchResult<T> = { item: T } | { problem: string };
+export type MatchResult<T> = { item: T } | { problem: ImportProblem };
 
 const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -23,7 +25,7 @@ function namesOf(item: NamedItem): string[] {
  * ignoring case and spacing. A name two items share is refused rather than
  * guessed, and so is one nothing has.
  */
-export function nameMatcher<T extends NamedItem>(items: readonly T[], what: string): (text: string) => MatchResult<T> {
+export function nameMatcher<T extends NamedItem>(items: readonly T[], what: "service" | "professional" | "branch"): (text: string) => MatchResult<T> {
   const byName = new Map<string, Set<T>>();
   for (const item of items) {
     for (const name of namesOf(item)) {
@@ -35,7 +37,7 @@ export function nameMatcher<T extends NamedItem>(items: readonly T[], what: stri
   return (text) => {
     const holders = [...(byName.get(normalize(text)) ?? [])];
     if (holders.length === 1 && holders[0]) return { item: holders[0] };
-    if (holders.length > 1) return { problem: `"${text}" is the name of more than one ${what}; rename one of them in the CMS first.` };
-    return { problem: `The salon has no ${what} called "${text}".` };
+    if (holders.length > 1) return { problem: { code: `ambiguous_${what}`, values: { name: text } } };
+    return { problem: { code: `unknown_${what}`, values: { name: text } } };
   };
 }

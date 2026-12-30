@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BookingRefusedException } from "./booking-refused.exception.js";
 import { Prisma } from "../../generated/prisma/index.js";
 import { MAX_SERVICES_PER_BOOKING } from "./booking-rules.js";
 
@@ -68,7 +69,7 @@ export function validateServiceIds(serviceIds: readonly string[]): void {
   // face value. `/public/availability` splits a comma-joined query param
   // straight into this, so the list is untrusted.
   if (new Set(serviceIds).size !== serviceIds.length) {
-    throw new BadRequestException("a service can only be booked once per appointment");
+    throw new BookingRefusedException("service_repeated", {}, "a service can only be booked once per appointment");
   }
 }
 
@@ -108,7 +109,7 @@ export async function resolveServiceLines(
     }
     const kept = keptById.get(serviceId);
     if (!kept && !service.isActive) {
-      throw new BadRequestException(`"${service.name}" is deactivated and can't take new bookings`);
+      throw new BookingRefusedException("service_inactive", { service: service.name }, `"${service.name}" is deactivated and can't take new bookings`);
     }
     return {
       serviceId,

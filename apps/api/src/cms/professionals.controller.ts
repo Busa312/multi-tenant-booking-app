@@ -31,6 +31,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import { RolesGuard } from "../auth/guards/roles.guard.js";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { issueInviteToken } from "../auth/invite-token.js";
+import { normalizeLoginEmail } from "../common/login-email.js";
 import { serializeAutoTranslated, serializeProfessional } from "../common/serializers.js";
 import { enabledLocalesOf, validateAutoTranslated, validateLocalizedText } from "../common/i18n-validation.js";
 import {
@@ -249,6 +250,9 @@ export class ProfessionalsController {
     @Body() body: InviteProfessionalRequest,
   ): Promise<InviteProfessionalResponse> {
     const { tenantId } = this.tenantContext.current;
+    // R710: stored the way signing in looks it up
+    const email = normalizeLoginEmail(body.email);
+    if (!email) throw new BadRequestException("email is required");
     const { token, hash: tokenHash, expiresAt } = issueInviteToken();
     const placeholderPasswordHash = await bcrypt.hash(randomBytes(16).toString("hex"), 10);
 
@@ -264,7 +268,7 @@ export class ProfessionalsController {
           data: {
             tenantId,
             professionalId: professional.id,
-            email: body.email,
+            email,
             passwordHash: placeholderPasswordHash,
             role: "professional",
             inviteTokenHash: tokenHash,
@@ -276,7 +280,7 @@ export class ProfessionalsController {
       return { tenantId, tenantUserId: user.id, email: user.email, token, expiresAt: expiresAt.toISOString() };
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-        throw new ConflictException(`Email "${body.email}" is already in use for this tenant`);
+        throw new ConflictException(`Email "${email}" is already in use for this tenant`);
       }
       throw err;
     }

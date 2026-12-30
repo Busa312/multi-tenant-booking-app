@@ -7,7 +7,7 @@ interface SetupStepSiteProps {
 }
 
 /**
- * R420 step 5: how the booking site looks and reads. The defaults work, so
+ * R420 step 6: how the booking site looks and reads. The defaults work, so
  * this is the step most salons can skip; it points at the two settings pages (languages and text first, then colours)
  * rather than repeating them. Saving on either brings the owner back here.
  */

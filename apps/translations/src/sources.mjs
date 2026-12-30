@@ -47,7 +47,7 @@ export const SOURCES = [
   {
     id: "cms",
     label: "CMS",
-    hint: "The salon workspace",
+    hint: "Where staff run the business",
     files: jsonPerLocale("apps/cms/src/i18n/messages"),
   },
   {

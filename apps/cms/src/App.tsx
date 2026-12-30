@@ -6,11 +6,13 @@ import { RouteFallback } from "./components/RouteFallback.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 
 const chunks = {
+  register: () => import("./pages/Register.js"),
   setPassword: () => import("./pages/SetPassword.js"),
   forgotPassword: () => import("./pages/ForgotPassword.js"),
   resetPassword: () => import("./pages/ResetPassword.js"),
   dashboard: () => import("./pages/Dashboard.js"),
   bookings: () => import("./pages/Bookings.js"),
+  bookingImport: () => import("./pages/BookingImport.js"),
   branding: () => import("./pages/BrandingSettings.js"),
   professionals: () => import("./pages/Professionals.js"),
   services: () => import("./pages/Services.js"),
@@ -24,11 +26,13 @@ const chunks = {
   install: () => import("./pages/Install.js"),
 };
 
+const RegisterPage = lazy(() => chunks.register().then((m) => ({ default: m.RegisterPage })));
 const SetPasswordPage = lazy(() => chunks.setPassword().then((m) => ({ default: m.SetPasswordPage })));
 const ForgotPasswordPage = lazy(() => chunks.forgotPassword().then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => chunks.resetPassword().then((m) => ({ default: m.ResetPasswordPage })));
 const DashboardPage = lazy(() => chunks.dashboard().then((m) => ({ default: m.DashboardPage })));
 const BookingsPage = lazy(() => chunks.bookings().then((m) => ({ default: m.BookingsPage })));
+const BookingImportPage = lazy(() => chunks.bookingImport().then((m) => ({ default: m.BookingImportPage })));
 const BrandingSettingsPage = lazy(() => chunks.branding().then((m) => ({ default: m.BrandingSettingsPage })));
 const ProfessionalsPage = lazy(() => chunks.professionals().then((m) => ({ default: m.ProfessionalsPage })));
 const ServicesPage = lazy(() => chunks.services().then((m) => ({ default: m.ServicesPage })));
@@ -95,6 +99,8 @@ export function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          {/* R730 */}
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/set-password/:tenantId/:token" element={<SetPasswordPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password/:tenantId/:token" element={<ResetPasswordPage />} />
@@ -113,6 +119,17 @@ export function App() {
             element={
               <RequireAuth>
                 <BookingsPage />
+              </RequireAuth>
+            }
+          />
+          {/* R720 */}
+          <Route
+            path="/bookings/import"
+            element={
+              <RequireAuth>
+                <RequireOwner>
+                  <BookingImportPage />
+                </RequireOwner>
               </RequireAuth>
             }
           />

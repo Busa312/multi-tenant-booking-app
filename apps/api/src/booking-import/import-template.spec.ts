@@ -25,6 +25,20 @@ describe("buildImportTemplate", () => {
     ]);
   });
 
+  // R720
+  it("in Russian is read back too, and explains itself in Russian", async () => {
+    const workbook = await load(await buildImportTemplate(catalog, "ru"));
+    const sheet = workbook.getWorksheet("Bookings");
+    sheet?.addRow([new Date(Date.UTC(2027, 0, 15)), new Date(Date.UTC(1899, 11, 30, 14, 30)), "Нино К.", "555123456", "Pedicure", "", "", "Nino", "Vake", "Окно"]);
+
+    const table = parseImportTable(await readSheet(Buffer.from(await workbook.xlsx.writeBuffer())));
+
+    expect(table.ok && table.rows).toEqual([
+      expect.objectContaining({ date: "2027-01-15", time: "14:30", services: ["Pedicure"], professional: "Nino", branch: "Vake", notes: "Окно", problems: [] }),
+    ]);
+    expect(workbook.getWorksheet("How to fill in")?.getCell("B1").value).toBe("Как заполнить лист Bookings");
+  });
+
   it("offers the business's own services, team and branches as dropdowns", async () => {
     const workbook = await load(await buildImportTemplate(catalog));
     const sheet = workbook.getWorksheet("Bookings");

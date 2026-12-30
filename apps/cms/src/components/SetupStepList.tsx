@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { OnboardingStatus, OnboardingStepId } from "@booking/shared-types";
 import { useI18n } from "../i18n/I18nContext.js";
 import { cx } from "../lib/cx.js";
@@ -17,9 +18,18 @@ interface SetupStepListProps {
  */
 export function SetupStepList({ status, current, onSelect }: SetupStepListProps) {
   const { t } = useI18n();
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // On phones the steps don't all fit: keep the current one in the middle of the row.
+  useEffect(() => {
+    const list = listRef.current;
+    const item = list?.querySelector<HTMLElement>("[aria-current=step]")?.parentElement;
+    if (list && item) list.scrollLeft = item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2;
+  }, [current]);
 
   return (
-    <ol className="flex gap-0.5 max-lg:overflow-x-auto max-lg:pb-1 lg:flex-col">
+    // relative: the names hidden on phones are absolutely placed, and would widen the page from outside the scrolling row
+    <ol ref={listRef} className="relative flex gap-0.5 max-lg:overflow-x-auto max-lg:pb-1 lg:flex-col">
       {status.steps.map((step, index) => {
         const active = step.id === current;
         return (

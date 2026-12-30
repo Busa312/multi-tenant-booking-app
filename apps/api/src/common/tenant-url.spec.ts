@@ -1,4 +1,4 @@
-import { manageUrl, shortManageUrl, tenantSiteOrigin } from "./tenant-url.js";
+import { manageUrl, shortManageUrl, tenantSiteOrigin, siteSubdomain } from "./tenant-url.js";
 
 describe("manageUrl", () => {
   it("points back at the host the customer is already on", () => {
@@ -43,5 +43,25 @@ describe("tenantSiteOrigin", () => {
 
   it("shortens the manage path for texts", () => {
     expect(shortManageUrl("https://aura.book-it.ge", "abc_-")).toBe("https://aura.book-it.ge/m/abc_-");
+  });
+});
+
+// R730: which hosts a registered address may answer for
+describe("siteSubdomain", () => {
+  it.each([
+    ["aura.book-it.ge", "aura"],
+    ["aura.localhost", "aura"],
+    ["aura.ge", null],
+    ["aura.salon.ge", null],
+    ["book-it.ge", null],
+    ["a.b.book-it.ge", null],
+    ["aura.notbook-it.ge", null],
+  ])("%s names %j", (host, expected) => {
+    expect(siteSubdomain(host, "book-it.ge")).toBe(expected);
+  });
+
+  it("knows only localhost without a configured domain", () => {
+    expect(siteSubdomain("aura.localhost", undefined)).toBe("aura");
+    expect(siteSubdomain("aura.book-it.ge", undefined)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 ---
-import { contactPath, type Locale, type Messages } from "../i18n";
+import { type Locale, type Messages } from "../i18n";
+import { registerUrl } from "../lib/site";
 import type { MarketingPlan } from "../lib/plans";
 import Icon from "./Icon.astro";
 
@@ -44,7 +45,7 @@ const features = [
     }
   </ul>
   <a
-    href={contactPath(locale)}
+    href={registerUrl(locale)}
     class={dark ? "btn btn-lg mt-10 border-none bg-neutral-content text-neutral" : "btn btn-primary btn-lg mt-10"}
   >
     {p.cta}

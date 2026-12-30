@@ -53,8 +53,9 @@ describe("retention (integration)", () => {
   it("anonymizes bookings over two years old, keeps newer ones whole, and deletes invoices past six years", async () => {
     const old = await booking(3 * 365, "Old Customer");
     const recent = await booking(30, "Recent Customer");
+    // Eight years, not seven: 7 × 365 days before 30 December is still inside the six full years kept.
     const oldInvoice = await owner.subscriptionPayment.create({
-      data: { tenantId: tenant.tenantId, orderId: `${tenant.tenantId}.renewal.old`, kind: "renewal", amount: "60.00", status: "approved", createdAt: new Date(Date.now() - 7 * 365 * DAY_MS) },
+      data: { tenantId: tenant.tenantId, orderId: `${tenant.tenantId}.renewal.old`, kind: "renewal", amount: "60.00", status: "approved", createdAt: new Date(Date.now() - 8 * 365 * DAY_MS) },
     });
     const newInvoice = await owner.subscriptionPayment.create({
       data: { tenantId: tenant.tenantId, orderId: `${tenant.tenantId}.renewal.new`, kind: "renewal", amount: "60.00", status: "approved" },

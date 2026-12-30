@@ -12,7 +12,6 @@ import { TenantContextService } from "../tenant/tenant-context.service.js";
 export interface IssuedOwnerLink {
   tenantId: string;
   salonName: string;
-  workspace: string;
   email: string;
   token: string;
   expiresAt: Date;
@@ -49,7 +48,7 @@ export class OwnerSetupLinkService {
       const owner = await tx.tenantUser.findFirst({ where: { tenantId, role: "owner" } });
       if (!owner) throw new NotFoundException("This salon has no owner login");
       if (!owner.isActive) throw new ConflictException("The owner's login is turned off");
-      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true, subdomain: true } });
+      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true } });
       await tx.tenantUser.update({
         where: { id: owner.id },
         data: { inviteTokenHash: issued.hash, inviteTokenExpiresAt: issued.expiresAt },
@@ -57,7 +56,6 @@ export class OwnerSetupLinkService {
       return {
         tenantId,
         salonName: tenant.name,
-        workspace: tenant.subdomain,
         email: owner.email,
         token: issued.token,
         expiresAt: issued.expiresAt,
@@ -79,7 +77,6 @@ export class OwnerSetupLinkService {
       kind: "owner_setup_link",
       content: setupLinkEmail({
         salonName: link.salonName,
-        workspace: link.workspace,
         email: link.email,
         cmsUrl,
         setPasswordUrl: url,

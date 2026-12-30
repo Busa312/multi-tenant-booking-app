@@ -1,21 +1,22 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "@booking/api-client";
+import type { LoginBusiness } from "@booking/shared-types";
 import { useAuth } from "../auth/AuthContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { cmsApiClient } from "../lib/api.js";
 import { formatInstantDate } from "../lib/tenantTime.js";
 import { AuthLayout } from "../components/AuthLayout.js";
-import { Alert, Button, Field, Icon, InputGroup, TextInput } from "../components/ui/index.js";
+import { BusinessChoice } from "../components/BusinessChoice.js";
+import { Alert, Button, Field, Icon, TextInput } from "../components/ui/index.js";
 import { runningInstalled } from "../lib/installPrompt.js";
 import { platformContactEmail } from "../lib/brand.js";
 
-const PUBLIC_SITE_BASE_DOMAIN = import.meta.env.VITE_PUBLIC_SITE_BASE_DOMAIN as string | undefined;
-
 export function LoginPage() {
-  const [subdomain, setSubdomain] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // R710: set once the email and password turned out to fit several businesses
+  const [businesses, setBusinesses] = useState<LoginBusiness[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { login, sessionExpired } = useAuth();
@@ -24,12 +25,21 @@ export function LoginPage() {
   // R660: arriving from deleting the account — the date it is erased, already formatted.
   const accountDeleted = (useLocation().state as { accountDeleted?: string } | null)?.accountDeleted ?? null;
 
-  async function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    void signIn();
+  }
+
+  async function signIn(tenantId?: string) {
     setError(null);
     setSubmitting(true);
     try {
-      login(await cmsApiClient.login({ subdomain, email, password }));
+      const answer = await cmsApiClient.login({ email, password, tenantId });
+      if ("businesses" in answer) {
+        setBusinesses(answer.businesses);
+        return;
+      }
+      login(answer);
       navigate("/");
     } catch (err) {
       // R660: the right password for a deleted account — say so, and until when it can be restored
@@ -53,6 +63,28 @@ export function LoginPage() {
     }
   }
 
+  if (businesses) {
+    return (
+      <AuthLayout
+        headline={t("login.artHeadline")}
+        artSub={t("login.artSub")}
+        title={t("login.chooseTitle")}
+        subtitle={t("login.chooseSubtitle")}
+      >
+        {error && <Alert>{error}</Alert>}
+        <BusinessChoice
+          businesses={businesses}
+          disabled={submitting}
+          onChoose={(tenantId) => void signIn(tenantId)}
+          onBack={() => {
+            setBusinesses(null);
+            setError(null);
+          }}
+        />
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout
       headline={t("login.artHeadline")}
@@ -61,18 +93,6 @@ export function LoginPage() {
       subtitle={t("login.subtitle")}
       onSubmit={handleSubmit}
     >
-      <Field label={t("login.workspaceLabel")} htmlFor="subdomain">
-        <InputGroup
-          id="subdomain"
-          type="text"
-          value={subdomain}
-          onChange={(e) => setSubdomain(e.target.value)}
-          placeholder={t("login.workspacePlaceholder")}
-          required
-          suffix={PUBLIC_SITE_BASE_DOMAIN ? `.${PUBLIC_SITE_BASE_DOMAIN}` : undefined}
-        />
-      </Field>
-
       <Field label={t("login.emailLabel")} htmlFor="email">
         <TextInput
           id="email"
@@ -80,6 +100,7 @@ export function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder={t("login.emailPlaceholder")}
+          autoComplete="username"
           required
         />
       </Field>
@@ -114,6 +135,14 @@ export function LoginPage() {
         {submitting ? t("login.submitting") : t("login.submit")}
         <Icon name="arrow_forward" size={19} />
       </Button>
+
+      {/* R730 */}
+      <p className="mt-5 text-center text-sm">
+        {t("login.newHere")}{" "}
+        <Link to="/register" className="link">
+          {t("login.register")}
+        </Link>
+      </p>
 
       {/* R620: not inside the installed app itself */}
       {!runningInstalled() && (

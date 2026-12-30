@@ -1,5 +1,6 @@
 ---
-import { contactPath, type Locale, type Messages } from "../i18n";
+import { type Locale, type Messages } from "../i18n";
+import { registerUrl } from "../lib/site";
 import type { screensFor } from "../lib/screens";
 import Icon from "./Icon.astro";
 import LaptopFrame from "./LaptopFrame.astro";
@@ -29,7 +30,7 @@ const { locale, t, screens } = Astro.props;
       {t.hero.lead}
     </p>
     <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-      <a href={contactPath(locale)} class="btn btn-primary btn-lg px-8">{t.hero.primaryCta}</a>
+      <a href={registerUrl(locale)} class="btn btn-primary btn-lg px-8">{t.hero.primaryCta}</a>
       <a href="#how-it-works" class="btn btn-ghost btn-lg">
         {t.hero.secondaryCta}
         <Icon name="arrow" class="size-4" />

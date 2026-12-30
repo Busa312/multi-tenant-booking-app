@@ -1,7 +1,8 @@
 import type { ConfigService } from "@nestjs/config";
 import type { MailService } from "../notifications/mail.service.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
-import { ContactService, notifyAddresses } from "./contact.service.js";
+import { ContactService } from "./contact.service.js";
+import { notifyAddresses } from "../notifications/staff-addresses.js";
 
 const FORM = { name: "Nino", business: "Vake Nails", phone: "599123456", email: "nino@example.com", locale: "en" };
 
@@ -41,7 +42,7 @@ describe("ContactService", () => {
   it("sends the visitor to try again when the form doesn't hold up, keeping nothing", async () => {
     const { service, contactRequest } = setup();
 
-    await expect(service.submit({ ...FORM, phone: "" })).resolves.toEqual({ locale: "en", result: "sorry" });
+    await expect(service.submit({ ...FORM, email: "" })).resolves.toEqual({ locale: "en", result: "sorry" });
     expect(contactRequest.create).not.toHaveBeenCalled();
   });
 
@@ -53,6 +54,16 @@ describe("ContactService", () => {
     const loud = setup({ CONTACT_NOTIFY_EMAIL: "staff@example.com" });
     await loud.service.submit(FORM);
     expect(loud.mail.send).toHaveBeenCalledWith(expect.objectContaining({ to: ["staff@example.com"], kind: "contact_request" }));
+  });
+
+  it("thanks the visitor whatever happens to the email", async () => {
+    const { service, mail, rows } = setup({ CONTACT_NOTIFY_EMAIL: "staff@example.com", API_PUBLIC_URL: "api.book-it.ge" });
+    mail.send.mockRejectedValueOnce(new Error("mail is down"));
+
+    await expect(service.submit(FORM)).resolves.toEqual({ locale: "en", result: "thanks" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(mail.send).toHaveBeenCalledTimes(1);
+    expect(rows).toHaveLength(1);
   });
 
   it("emails every configured address — the team inbox and a person's own", async () => {

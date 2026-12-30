@@ -712,6 +712,13 @@ function tenantRows(tenant) {
     site.textContent = tenant.subdomain;
   }
   name.appendChild(site);
+  // R730
+  if (tenant.selfRegistration) {
+    const own = document.createElement("small");
+    const { phone, termsVersion } = tenant.selfRegistration;
+    own.textContent = ["Registered itself", phone, termsVersion && "accepted terms of " + termsVersion].filter(Boolean).join(" · ");
+    name.appendChild(own);
+  }
   row.appendChild(statusCell(tenant));
   const setup = document.createElement("span");
   setup.className = "pill " + tenant.setup;
@@ -1112,17 +1119,17 @@ function contactRow(request) {
   const cell = (text) => { const td = document.createElement("td"); td.textContent = text; row.appendChild(td); return td; };
   const link = (href, text) => { const a = document.createElement("a"); a.href = href; a.textContent = text; return a; };
   const received = cell(new Date(request.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }));
-  // R690: sending the form accepted the Terms of Service and the DPA of this version
+  // R690: older requests: sending the form accepted the Terms of Service and the DPA of this version
   if (request.termsVersion) {
     const terms = document.createElement("small");
     terms.textContent = "Accepted terms of " + request.termsVersion;
     received.appendChild(terms);
   }
   cell(request.name);
-  cell(request.business);
+  cell(request.business || "");
   const contact = cell("");
   contact.className = "reach";
-  contact.appendChild(link("tel:" + request.phone.replace(/[^0-9+]/g, ""), request.phone));
+  if (request.phone) contact.appendChild(link("tel:" + request.phone.replace(/[^0-9+]/g, ""), request.phone));
   if (request.email) contact.appendChild(link("mailto:" + request.email, request.email));
   cell(request.message || "").className = "msg";
   cell(request.locale);
@@ -1147,7 +1154,7 @@ function contactRow(request) {
   if (!request.handledAt) {
     const create = document.createElement("button");
     create.type = "button"; create.className = "small"; create.textContent = "Create salon";
-    create.setAttribute("aria-label", "Create salon for " + request.business);
+    create.setAttribute("aria-label", "Create salon for " + (request.business || request.name));
     create.addEventListener("click", () => createFrom(request));
     actions.appendChild(create);
   }
@@ -1161,20 +1168,20 @@ let sourceRequest = null;
 function createFrom(request) {
   resetCreateForm();
   sourceRequest = request;
-  $("f-name").value = request.business;
+  $("f-name").value = request.business || "";
   $("f-email").value = request.email || "";
-  $("f-subdomain").value = suggestSubdomain(request.business);
+  $("f-subdomain").value = suggestSubdomain(request.business || "");
   preview();
   $("source-title").textContent = "From " + request.name + "'s request";
-  $("source-details").textContent = [request.phone, "sent " + day(request.createdAt), "language: " + request.locale].join(" · ");
+  $("source-details").textContent = [request.phone, "sent " + day(request.createdAt), "language: " + request.locale].filter(Boolean).join(" · ");
   $("source-message").textContent = request.message || "";
   $("source-message").hidden = !request.message;
   $("source").hidden = false;
   location.hash = "#new-salon";
   showPage();
   window.scrollTo(0, 0);
-  // The one field that is a guess, and can't be changed by the owner later.
-  $("f-subdomain").focus();
+  // The one field that is a guess, and can't be changed by the owner later; without the business's name, that comes first.
+  $(request.business ? "f-subdomain" : "f-name").focus();
 }
 $("source-clear").addEventListener("click", () => { resetCreateForm(); $("f-name").focus(); });
 
@@ -1443,7 +1450,6 @@ $("create-form").addEventListener("submit", async (event) => {
       "Salon: " + request.name.trim(),
       siteUrl(created.subdomain) ? "Booking site: " + siteUrl(created.subdomain) : null,
       CONFIG.cmsUrl ? "Sign in: " + CONFIG.cmsUrl : null,
-      "Workspace: " + created.subdomain,
       "Email: " + created.ownerEmail,
       link ? (link.url ? "Set your password: " + link.url : "Password: set it from the emailed link") : "Password: " + request.ownerPassword,
     ].filter(Boolean);

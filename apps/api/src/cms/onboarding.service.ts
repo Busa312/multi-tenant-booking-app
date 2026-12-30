@@ -20,6 +20,8 @@ export interface OnboardingFacts {
   tenantHours: number;
   activeServices: number;
   activeProfessionals: number;
+  /** Any booking at all, however it got there. */
+  hasBookings: boolean;
   config: TenantConfig;
   skipped: readonly string[];
   dismissed: boolean;
@@ -38,6 +40,8 @@ export function onboardingStatus(facts: OnboardingFacts): OnboardingStatus {
     hours: facts.tenantHours > 0,
     services: facts.activeServices > 0,
     team: facts.activeProfessionals > 0,
+    // R720: bringing existing bookings in is moot once the calendar has any
+    bookings: facts.hasBookings,
     site: facts.config.colors !== undefined || facts.config.copy !== undefined,
     live: facts.finished,
   };
@@ -64,7 +68,7 @@ export class OnboardingService {
   async status(): Promise<OnboardingStatus> {
     const { tenantId } = this.tenantContext.current;
     return this.prisma.forTenant(async (tx) => {
-      const [tenant, locations, tenantHours, activeServices, activeProfessionals] = await Promise.all([
+      const [tenant, locations, tenantHours, activeServices, activeProfessionals, anyBooking] = await Promise.all([
         tx.tenant.findUniqueOrThrow({
           where: { id: tenantId },
           select: { configJson: true, onboardingSkipped: true, onboardingDismissedAt: true, onboardingFinishedAt: true },
@@ -73,12 +77,14 @@ export class OnboardingService {
         tx.businessHours.count({ where: { tenantId, professionalId: null } }),
         tx.service.count({ where: { tenantId, isActive: true } }),
         tx.professional.count({ where: { tenantId, isActive: true } }),
+        tx.appointment.findFirst({ where: { tenantId }, select: { id: true } }),
       ]);
       return onboardingStatus({
         locations,
         tenantHours,
         activeServices,
         activeProfessionals,
+        hasBookings: anyBooking !== null,
         config: (tenant.configJson ?? {}) as TenantConfig,
         skipped: tenant.onboardingSkipped,
         dismissed: tenant.onboardingDismissedAt !== null,

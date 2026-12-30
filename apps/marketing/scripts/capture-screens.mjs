@@ -26,7 +26,7 @@ const API_URL = process.env.API_URL ?? "http://localhost:3001";
 const SITE_URL = process.env.SITE_URL ?? "http://salon.localhost:3000";
 const OUT = fileURLToPath(new URL("../src/assets/screens/", import.meta.url));
 // The seed's login for it (apps/api/prisma/seed.ts → SHOWCASE_SALON).
-const DEMO = { subdomain: "salon", email: "owner@salon.local", password: "password123" };
+const DEMO = { email: "owner@salon.local", password: "password123" };
 
 const comingSaturday = () => {
   const day = new Date();
@@ -61,7 +61,6 @@ const DAY = [
 
 const login = async (page) => {
   await page.goto(`${CMS_URL}/login`, { waitUntil: "networkidle" });
-  await page.fill("#subdomain", DEMO.subdomain);
   await page.fill("#email", DEMO.email);
   await page.fill("#password", DEMO.password);
   await page.press("#password", "Enter");

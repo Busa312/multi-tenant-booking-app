@@ -21,7 +21,15 @@ import type {
   InviteProfessionalRequest,
   InviteProfessionalResponse,
   LocationSummary,
+  ImportBookingsRequest,
+  ImportBookingsResponse,
   LoginRequest,
+  ConfirmRegistrationRequest,
+  RegistrationAddress,
+  ResendRegistrationCodeRequest,
+  StartRegistrationRequest,
+  StartRegistrationResponse,
+  LoginResponse,
   CmsSession,
   ProfessionalSummary,
   UpdateLocationRequest,
@@ -71,8 +79,9 @@ export class CmsApiClient {
     this.http = new HttpClient(options);
   }
 
+  // R710: a session, or the businesses to choose from when the login fits several
   login(payload: LoginRequest) {
-    return this.http.post<CmsSession>("/cms/auth/login", payload);
+    return this.http.post<LoginResponse>("/cms/auth/login", payload);
   }
 
   setPassword(payload: SetPasswordRequest) {
@@ -82,6 +91,23 @@ export class CmsApiClient {
   // R310: resolves the same way whether or not the account exists
   forgotPassword(payload: ForgotPasswordRequest) {
     return this.http.post<void>("/cms/auth/forgot-password", payload);
+  }
+
+  // R730: a free address for a name, or whether a typed one can be had
+  registrationAddress(query: { name: string } | { address: string }) {
+    return this.http.get<RegistrationAddress>(`/cms/registration/address?${new URLSearchParams(query).toString()}`);
+  }
+
+  startRegistration(payload: StartRegistrationRequest) {
+    return this.http.post<StartRegistrationResponse>("/cms/registration", payload);
+  }
+
+  resendRegistrationCode(payload: ResendRegistrationCodeRequest) {
+    return this.http.post<StartRegistrationResponse>("/cms/registration/resend", payload);
+  }
+
+  confirmRegistration(payload: ConfirmRegistrationRequest) {
+    return this.http.post<CmsSession>("/cms/registration/confirm", payload);
   }
 
   resetPassword(payload: ResetPasswordRequest) {
@@ -365,5 +391,13 @@ export class CmsApiClient {
 
   cancelAppointment(id: string) {
     return this.http.post<AppointmentSummary>(`/cms/appointments/${id}/cancel`);
+  }
+  // R720: checked with `commit: false`, then imported
+  importBookings(payload: ImportBookingsRequest) {
+    return this.http.post<ImportBookingsResponse>("/cms/booking-import", payload);
+  }
+
+  getImportTemplate(lang: CmsLang) {
+    return this.http.getFile(`/cms/booking-import/template?lang=${lang}`);
   }
 }

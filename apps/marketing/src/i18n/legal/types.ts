@@ -38,8 +38,8 @@ export interface LegalMessages {
   date: string;
   /** Heading of the list of the other legal pages, under each one. */
   related: string;
-  /** Beside the contact form's button: sending it accepts the terms ([[key]] links). */
-  contactConsent: string;
+  /** Above the contact form's button, after "we use these details only to reply": where the privacy policy is ([[key]] links). */
+  contactPrivacy: string;
   /** The footer's heading for the legal links. */
   footerHeading: string;
   /** Each page's short name, for links. */

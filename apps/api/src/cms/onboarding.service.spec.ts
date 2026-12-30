@@ -10,6 +10,7 @@ const nothing: OnboardingFacts = {
   tenantHours: 0,
   activeServices: 0,
   activeProfessionals: 0,
+  hasBookings: false,
   config: {},
   skipped: [],
   dismissed: false,
@@ -24,7 +25,7 @@ describe("onboardingStatus", () => {
   it("lists every step in order, none done, for a salon that hasn't started", () => {
     const status = onboardingStatus(nothing);
 
-    expect(status.steps.map((step) => step.id)).toEqual(["locations", "hours", "services", "team", "site", "live"]);
+    expect(status.steps.map((step) => step.id)).toEqual(["locations", "hours", "services", "team", "bookings", "site", "live"]);
     expect(status.steps.every((step) => !step.done && !step.skipped)).toBe(true);
     expect(status.firstRun).toBe(true);
   });
@@ -46,6 +47,12 @@ describe("onboardingStatus", () => {
     expect(steps.site?.done).toBe(true);
     // the one step the data can't show
     expect(steps.live?.done).toBe(false);
+  });
+
+  // R720
+  it("counts bringing bookings in as done once the calendar has any booking", () => {
+    expect(byId(nothing).bookings?.done).toBe(false);
+    expect(byId({ ...nothing, hasBookings: true }).bookings?.done).toBe(true);
   });
 
   it("counts site text as the booking site being set up, as well as colours", () => {
@@ -88,6 +95,7 @@ function setup(tenant: { onboardingSkipped: string[]; onboardingDismissedAt: Dat
     businessHours: { count: jest.fn().mockResolvedValue(0) },
     service: { count: jest.fn().mockResolvedValue(0) },
     professional: { count: jest.fn().mockResolvedValue(0) },
+    appointment: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const prisma = { forTenant: (fn: (t: typeof tx) => unknown) => fn(tx) } as unknown as PrismaService;
   const tenantContext = { current: { tenantId: TENANT_ID } } as unknown as TenantContextService;
@@ -151,7 +159,7 @@ describe("OnboardingService.update", () => {
 
     await service.update({ skip: "hours" });
 
-    for (const counter of [tx.location.count, tx.businessHours.count, tx.service.count, tx.professional.count]) {
+    for (const counter of [tx.location.count, tx.businessHours.count, tx.service.count, tx.professional.count, tx.appointment.findFirst]) {
       expect(counter.mock.calls[0]?.[0].where.tenantId).toBe(TENANT_ID);
     }
     expect(tx.tenant.update.mock.calls[0]?.[0].where).toEqual({ id: TENANT_ID });

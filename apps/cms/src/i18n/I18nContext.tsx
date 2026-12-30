@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import enRaw from "./messages/en.json";
 import kaRaw from "./messages/ka.json";
 import ruRaw from "./messages/ru.json";
@@ -67,9 +67,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLang = useCallback((next: Lang) => {
     localStorage.setItem(STORAGE_KEY, next);
-    document.documentElement.lang = next;
     setLangState(next);
   }, []);
+
+  // Also for the language the CMS opens in: screen readers and the browser's "translate this page" go by it.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const value = useMemo<I18nValue>(() => {
     const dict = DICTS[lang];

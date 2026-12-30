@@ -7,13 +7,14 @@ import type { Prisma } from "../../generated/prisma/index.js";
 import { AuthService, revokedSessionKey, validatePassword } from "./auth.service.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import type { RedisService } from "../redis/redis.service.js";
-import type { TenantContextService } from "../tenant/tenant-context.service.js";
+import { TenantContextService } from "../tenant/tenant-context.service.js";
 import type { TenantResolverService } from "../tenant/tenant-resolver.service.js";
 import type { MailService } from "../notifications/mail.service.js";
 import type { RateLimitService } from "../rate-limit/rate-limit.service.js";
 
 const TENANT_ID = "11111111-1111-1111-1111-111111111111";
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const OTHER_TENANT_ID = "22222222-2222-2222-2222-222222222222";
 const HASH = bcrypt.hashSync("correct horse battery", 4);
 
 const user = (overrides: Record<string, unknown> = {}) => ({
@@ -29,14 +30,16 @@ const user = (overrides: Record<string, unknown> = {}) => ({
 });
 
 interface Overrides {
+  /** The one business's login; `null` = the email has a business but the login is gone by the time it's read. */
   user?: ReturnType<typeof user> | null;
-  tenantMissing?: boolean;
+  /** No business has a login with this email. */
+  unknownEmail?: boolean;
   limitAllowed?: boolean;
 }
 
 const setup = (overrides: Overrides = {}) => {
   const tx = {
-    tenant: { findUnique: jest.fn().mockResolvedValue({ name: "Salon <Vake>" }) },
+    tenant: { findUnique: jest.fn().mockResolvedValue({ name: "Salon <Vake>", subdomain: "vake" }) },
     tenantUser: {
       findFirst: jest.fn().mockResolvedValue(overrides.user === undefined ? user() : overrides.user),
       update: jest.fn(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ ...user(), ...data, sessionVersion: 4 })),
@@ -50,12 +53,8 @@ const setup = (overrides: Overrides = {}) => {
     decode: jest.fn().mockReturnValue({ exp: 2_000_000_000 }),
     verifyAsync: jest.fn(),
   };
-  const tenantContext = { update: jest.fn() };
-  const tenantResolver = {
-    resolveTenantIdBySubdomain: overrides.tenantMissing
-      ? jest.fn().mockRejectedValue(new Error("unknown"))
-      : jest.fn().mockResolvedValue(TENANT_ID),
-  };
+  const tenantContext = { update: jest.fn(), runWithTenant: jest.fn((_id: string, fn: () => Promise<unknown>) => fn()) };
+  const tenantResolver = { resolveTenantIdsByLoginEmail: jest.fn().mockResolvedValue(overrides.unknownEmail ? [] : [TENANT_ID]) };
   const limits = {
     hit: jest.fn().mockResolvedValue({ allowed: overrides.limitAllowed ?? true, retryAfterSeconds: 600 }),
     reset: jest.fn().mockResolvedValue(undefined),
@@ -74,10 +73,10 @@ const setup = (overrides: Overrides = {}) => {
     mail as unknown as MailService,
     config as unknown as ConfigService,
   );
-  return { service, tx, jwt, limits, redis, mail };
+  return { service, tx, jwt, limits, redis, mail, tenantResolver };
 };
 
-const login = { subdomain: "demo", email: " Owner@Demo.local ", password: "correct horse battery" };
+const login = { email: " Owner@Demo.local ", password: "correct horse battery" };
 
 describe("login", () => {
   it("signs a session carrying the user's session version and a fresh session id (R320)", async () => {
@@ -123,10 +122,184 @@ describe("login", () => {
 
   it("answers an unknown account exactly like a wrong password", async () => {
     const unknownUser = await setup({ user: null }).service.login(login).catch((e: Error) => e.message);
-    const unknownBusiness = await setup({ tenantMissing: true }).service.login(login).catch((e: Error) => e.message);
+    const unknownEmail = await setup({ unknownEmail: true }).service.login(login).catch((e: Error) => e.message);
     const wrongPassword = await setup().service.login({ ...login, password: "nope" }).catch((e: Error) => e.message);
 
-    expect(new Set([unknownUser, unknownBusiness, wrongPassword]).size).toBe(1);
+    expect(new Set([unknownUser, unknownEmail, wrongPassword]).size).toBe(1);
+  });
+});
+
+// R710: the business is found from the email
+describe("login without naming the business", () => {
+  const PASSWORD = "correct horse battery";
+  const FAILURES_MAX = 5;
+
+  /** Real tenant context and a counter that counts, so each login is only reachable inside its own business. */
+  const businesses = (logins: { tenantId: string; password: string; name: string; deleted?: boolean }[]) => {
+    const context = new TenantContextService();
+    const rows = logins.map((entry, index) => ({
+      ...entry,
+      user: user({ id: `u${index + 1}`, tenantId: entry.tenantId, passwordHash: bcrypt.hashSync(entry.password, 4) }),
+    }));
+    const current = () => rows.find((row) => row.tenantId === context.current.tenantId);
+    const update = jest.fn((_: { where: { id: string }; data: Record<string, unknown> }) => Promise.resolve({}));
+    const tx = {
+      tenantUser: {
+        findFirst: jest.fn(({ where }: { where: { tenantId: string } }) =>
+          Promise.resolve(where.tenantId === context.current.tenantId ? (current()?.user ?? null) : null),
+        ),
+        update,
+      },
+      tenant: {
+        findUnique: jest.fn(() =>
+          Promise.resolve({
+            name: current()?.name,
+            subdomain: current()?.name.toLowerCase(),
+            deletionRequestedAt: current()?.deleted ? new Date("2026-12-07T10:00:00Z") : null,
+          }),
+        ),
+      },
+    };
+    const counts = new Map<string, number>();
+    const seen = new Set<string>();
+    const limits = {
+      hit: jest.fn((key: string, max: number) => {
+        const count = (counts.get(key) ?? 0) + 1;
+        counts.set(key, count);
+        return Promise.resolve({ allowed: count <= max, retryAfterSeconds: 600 });
+      }),
+      reset: jest.fn((key: string) => Promise.resolve(void counts.delete(key))),
+      takeBack: (key: string) => Promise.resolve(void counts.set(key, (counts.get(key) ?? 1) - 1)),
+      firstInWindow: (key: string) => {
+        const first = !seen.has(key);
+        seen.add(key);
+        return Promise.resolve(first);
+      },
+    };
+    const jwt = { signAsync: jest.fn().mockResolvedValue("signed"), decode: jest.fn().mockReturnValue({ exp: 2_000_000_000 }) };
+    const mail = { send: jest.fn().mockResolvedValue(true) };
+    const service = new AuthService(
+      { forTenant: (fn: (client: typeof tx) => unknown) => fn(tx) } as unknown as PrismaService,
+      jwt as unknown as JwtService,
+      context,
+      { resolveTenantIdsByLoginEmail: (email: string) => Promise.resolve(email === "owner@demo.local" ? rows.map((row) => row.tenantId) : []) } as unknown as TenantResolverService,
+      limits as unknown as RateLimitService,
+      {} as RedisService,
+      mail as unknown as MailService,
+      { get: () => "https://cms.example.com" } as unknown as ConfigService,
+    );
+    const setPassword = (tenantId: string, password: string) => {
+      const row = rows.find((candidate) => candidate.tenantId === tenantId);
+      if (row) row.user.passwordHash = bcrypt.hashSync(password, 4);
+    };
+    return { service, jwt, mail, update, setPassword };
+  };
+  const vake = { tenantId: TENANT_ID, name: "Vake", password: PASSWORD };
+  const saburtalo = { tenantId: OTHER_TENANT_ID, name: "Saburtalo", password: PASSWORD };
+  const statusOf = (attempt: Promise<unknown>) => attempt.then(() => 200, (error: HttpException) => error.getStatus());
+
+  it("asks which business when the password fits several, and signs no one in yet", async () => {
+    const { service, jwt, update } = businesses([vake, saburtalo]);
+
+    await expect(service.login(login)).resolves.toEqual({
+      businesses: [
+        { tenantId: TENANT_ID, name: "Vake", subdomain: "vake" },
+        { tenantId: OTHER_TENANT_ID, name: "Saburtalo", subdomain: "saburtalo" },
+      ],
+    });
+    expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("opens the chosen one", async () => {
+    const { service } = businesses([vake, saburtalo]);
+
+    await expect(service.login({ ...login, tenantId: OTHER_TENANT_ID })).resolves.toMatchObject({
+      session: { userId: "u2", tenantId: OTHER_TENANT_ID },
+    });
+  });
+
+  it("goes straight in when the password fits only one of them", async () => {
+    const { service } = businesses([{ ...vake, password: "another password" }, saburtalo]);
+
+    await expect(service.login(login)).resolves.toMatchObject({ session: { tenantId: OTHER_TENANT_ID } });
+  });
+
+  it("never lists the businesses for a wrong password", async () => {
+    const { service } = businesses([vake, saburtalo]);
+
+    const error = await service.login({ ...login, password: "nope" }).catch((caught: unknown) => caught);
+
+    expect((error as HttpException).getStatus()).toBe(401);
+    expect(JSON.stringify((error as HttpException).getResponse())).not.toMatch(/vake|saburtalo/i);
+  });
+
+  it("refuses a business this email has no login at, whatever the password", async () => {
+    const { service } = businesses([vake]);
+
+    await expect(service.login({ ...login, tenantId: OTHER_TENANT_ID })).rejects.toThrow(UnauthorizedException);
+  });
+
+  // R330: someone can give a stranger's email a login in their own business, with a password they know
+  it("signing in at one business doesn't clear the guesses counted at another", async () => {
+    const { service } = businesses([{ ...vake, password: "victim's password" }, { ...saburtalo, password: "attacker's own" }]);
+
+    for (let guess = 1; guess <= FAILURES_MAX - 1; guess++) {
+      expect(await statusOf(service.login({ ...login, password: `guess ${guess}` }))).toBe(401);
+    }
+    await service.login({ ...login, password: "attacker's own" }); // clears its own count only
+    // The victim's login is locked now: even the right password isn't tried
+    expect(await statusOf(service.login({ ...login, password: "victim's password" }))).toBe(429);
+  });
+
+  // R330: the password of one of their businesses isn't a guess at the other, however often they sign in
+  it("signing in at one business many times doesn't lock the other, whose password differs", async () => {
+    const { service } = businesses([{ ...vake, password: "password at vake" }, { ...saburtalo, password: "password at saburtalo" }]);
+
+    for (let i = 0; i < FAILURES_MAX * 2; i++) {
+      expect(await statusOf(service.login({ ...login, password: "password at vake" }))).toBe(200);
+    }
+    expect(await statusOf(service.login({ ...login, password: "password at saburtalo" }))).toBe(200);
+  });
+
+  // …but it is one when the login is a stranger's, given a new password for every guess at the real one
+  it("counts each new password of the login that fits as a guess at the others", async () => {
+    const { service, setPassword } = businesses([{ ...vake, password: "victim's password" }, saburtalo]);
+
+    for (let guess = 1; guess <= FAILURES_MAX; guess++) {
+      setPassword(OTHER_TENANT_ID, `guess ${guess}`);
+      await service.login({ ...login, password: `guess ${guess}` });
+    }
+    expect(await statusOf(service.login({ ...login, password: "victim's password" }))).toBe(429);
+  });
+
+  it("locks an email nobody has exactly like a real one", async () => {
+    const attempts = async (email: string) => {
+      const { service } = businesses([vake]);
+      const answers: number[] = [];
+      for (let i = 0; i <= FAILURES_MAX; i++) answers.push(await statusOf(service.login({ email, password: "nope" })));
+      return answers;
+    };
+
+    expect(await attempts("nobody@example.ge")).toEqual(await attempts(login.email));
+  });
+
+  // R660
+  it("a deleted business doesn't get in the way of one that's still there", async () => {
+    const { service } = businesses([{ ...vake, deleted: true }, saburtalo]);
+
+    await expect(service.login(login)).resolves.toMatchObject({ session: { tenantId: OTHER_TENANT_ID } });
+  });
+
+  it("emails one reset link per business, each naming its own (R310)", async () => {
+    const { service, mail } = businesses([vake, saburtalo]);
+
+    await service.forgotPassword({ email: "Owner@demo.local", locale: "en" });
+
+    const sent = mail.send.mock.calls.map(([message]) => message as { content: { subject: string; text: string } });
+    expect(sent.map((message) => message.content.subject)).toEqual(["Reset your password · Vake", "Reset your password · Saburtalo"]);
+    expect(sent[0]?.content.text).toContain(`/reset-password/${TENANT_ID}/`);
+    expect(sent[1]?.content.text).toContain(`/reset-password/${OTHER_TENANT_ID}/`);
   });
 });
 
@@ -135,7 +308,7 @@ describe("forgot password", () => {
   it("stores only the token's hash, for 30 minutes, and emails the link to the account's address", async () => {
     const { service, tx, mail } = setup();
 
-    await service.forgotPassword({ subdomain: "demo", email: "owner@demo.local", locale: "en" });
+    await service.forgotPassword({ email: "owner@demo.local", locale: "en" });
 
     const data = tx.tenantUser.update.mock.calls[0]?.[0]?.data as { passwordResetTokenHash: string; passwordResetExpiresAt: Date };
     const sent = mail.send.mock.calls[0]?.[0] as { to: string; content: { subject: string; text: string } };
@@ -152,20 +325,20 @@ describe("forgot password", () => {
   it("writes the email in Georgian unless the CMS was showing English", async () => {
     const { service, mail } = setup();
 
-    await service.forgotPassword({ subdomain: "demo", email: "owner@demo.local" });
+    await service.forgotPassword({ email: "owner@demo.local" });
 
     const sent = mail.send.mock.calls[0]?.[0] as { content: { subject: string } };
     expect(sent.content.subject).toMatch(/^პაროლის აღდგენა/);
   });
 
   it.each([
-    ["no such business", { tenantMissing: true }],
-    ["no such account", { user: null }],
+    ["no such account", { unknownEmail: true }],
+    ["a login turned off meanwhile", { user: null }],
     ["too many requests for the account", { limitAllowed: false }],
   ])("resolves silently and sends nothing when there's %s", async (_label, overrides) => {
     const { service, mail } = setup(overrides as Overrides);
 
-    await expect(service.forgotPassword({ subdomain: "demo", email: "x@y.z" })).resolves.toBeUndefined();
+    await expect(service.forgotPassword({ email: "x@y.z" })).resolves.toBeUndefined();
     expect(mail.send).not.toHaveBeenCalled();
   });
 });
@@ -283,7 +456,7 @@ describe("a deleted account", () => {
     const context = setup();
     deleted(context);
 
-    await context.service.forgotPassword({ subdomain: "demo", email: "owner@demo.local" });
+    await context.service.forgotPassword({ email: "owner@demo.local" });
 
     expect(context.mail.send).not.toHaveBeenCalled();
   });

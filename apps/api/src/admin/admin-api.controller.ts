@@ -7,8 +7,6 @@ import type {
   AdminContactRequest,
   AdminDeleteTenantRequest,
   AdminCreatePlanRequest,
-  AdminImportBookingsRequest,
-  AdminImportBookingsResponse,
   AdminLoginRequest,
   AdminLoginResponse,
   AdminMfaRequest,
@@ -25,6 +23,8 @@ import type {
   OnboardTenantRequest,
   OnboardTenantResponse,
   OwnerSetupLink,
+  ImportBookingsRequest,
+  ImportBookingsResponse,
 } from "@booking/shared-types";
 import { RateLimit } from "../rate-limit/rate-limit.decorator.js";
 import { OnboardingService } from "../internal/onboarding.service.js";
@@ -182,7 +182,7 @@ export class AdminApiController {
   @HttpCode(200)
   @UseGuards(AdminSessionGuard)
   @RateLimit({ name: "admin-import", max: 60, windowSeconds: 60 * 60 })
-  async importBookings(@Param("id") id: string, @Body() body: AdminImportBookingsRequest): Promise<AdminImportBookingsResponse> {
+  async importBookings(@Param("id") id: string, @Body() body: ImportBookingsRequest): Promise<ImportBookingsResponse> {
     await this.assertTenant(id);
     return this.tenantContext.runWithTenant(id, () => this.bookingImport.run(body));
   }

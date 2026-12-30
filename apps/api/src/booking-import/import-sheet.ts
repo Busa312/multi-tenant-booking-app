@@ -1,5 +1,5 @@
-import { BadRequestException } from "@nestjs/common";
 import ExcelJS from "exceljs";
+import { ImportFileException } from "./import-problems.js";
 
 /** The template's bookings sheet; any other workbook is read from its first sheet. */
 export const BOOKINGS_SHEET = "Bookings";
@@ -21,13 +21,13 @@ const pad = (value: number) => String(value).padStart(2, "0");
 export async function readSheet(file: Buffer): Promise<SheetRow[]> {
   if (file.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) return readXlsx(file);
   if (file.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) {
-    throw new BadRequestException("This is an old Excel file (.xls). Save it as .xlsx, or as CSV UTF-8, and upload that.");
+    throw new ImportFileException({ code: "file_old_xls" });
   }
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(file);
   } catch {
-    throw new BadRequestException("The CSV isn't UTF-8, so Georgian text would be garbled. In Excel choose Save As → \"CSV UTF-8\".");
+    throw new ImportFileException({ code: "file_not_utf8" });
   }
   return parseCsv(text.replace(/^\uFEFF/, ""));
 }
@@ -37,10 +37,10 @@ async function readXlsx(file: Buffer): Promise<SheetRow[]> {
   try {
     await workbook.xlsx.load(file as unknown as ArrayBuffer);
   } catch {
-    throw new BadRequestException("The Excel file couldn't be read. Save it again as .xlsx and upload it again.");
+    throw new ImportFileException({ code: "file_unreadable" });
   }
   const sheet = workbook.getWorksheet(BOOKINGS_SHEET) ?? workbook.worksheets[0];
-  if (!sheet) throw new BadRequestException("The Excel file has no sheets.");
+  if (!sheet) throw new ImportFileException({ code: "file_no_sheets" });
   const rows: SheetRow[] = [];
   sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
     const cells: string[] = [];

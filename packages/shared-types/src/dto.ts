@@ -349,11 +349,32 @@ export interface ResendMagicLinkRequest {
   phoneNumber: string;
 }
 
+/** R710: email and password are enough; the business is found from them. */
 export interface LoginRequest {
-  subdomain: string;
   email: string;
   password: string;
+  /** Which business, when an earlier answer was a `LoginBusinessChoice`. */
+  tenantId?: string;
 }
+
+/** R710: one of the businesses an email and password both fit. */
+export interface LoginBusiness {
+  tenantId: string;
+  name: string;
+  /** Tells apart two businesses with the same name. */
+  subdomain: string;
+}
+
+/**
+ * R710: the email and password fit several businesses, so nobody is signed in
+ * yet: the CMS asks which one and sends the login again with its `tenantId`.
+ * Only ever sent to someone who gave the right password.
+ */
+export interface LoginBusinessChoice {
+  businesses: LoginBusiness[];
+}
+
+export type LoginResponse = CmsSession | LoginBusinessChoice;
 
 /**
  * R320: what the CMS knows about its own session — never the token, which
@@ -530,7 +551,6 @@ export type CmsLang = "en" | "ka" | "ru";
 
 // R310: always answered the same way, whether or not the account exists
 export interface ForgotPasswordRequest {
-  subdomain: string;
   email: string;
   /** R310: the CMS's language (a `CmsLang`); the email is written in it. */
   locale?: string;
@@ -607,7 +627,7 @@ export interface PhoneBlockedResponse {
 }
 
 // R420: the owner's guided setup, in order
-export const ONBOARDING_STEPS = ["locations", "hours", "services", "team", "site", "live"] as const;
+export const ONBOARDING_STEPS = ["locations", "hours", "services", "team", "bookings", "site", "live"] as const;
 export type OnboardingStepId = (typeof ONBOARDING_STEPS)[number];
 
 export interface OnboardingStep {
@@ -709,6 +729,8 @@ export interface AdminTenantSummary {
    * it is erased for good. null = a live salon.
    */
   deletion: { requestedAt: string; requestedBy: AccountDeletionRequester; eraseAt: string } | null;
+  /** R730: the owner registered it themselves. null = platform staff created it. */
+  selfRegistration: { phone: string | null; termsVersion: string | null } | null;
   /** R480: the salon's subscription. */
   subscription: {
     status: SubscriptionStatus;
@@ -763,9 +785,9 @@ export interface OfferedPlansResponse {
 /** R580: what the marketing site's contact form posts (as an HTML form). */
 export interface ContactFormRequest {
   name: string;
-  business: string;
-  phone: string;
-  email?: string;
+  email: string;
+  business?: string;
+  phone?: string;
   message?: string;
   /** The page's language: "ka" | "en" | "ru". */
   locale?: string;
@@ -777,15 +799,16 @@ export interface ContactFormRequest {
 export interface AdminContactRequest {
   id: string;
   name: string;
-  business: string;
-  phone: string;
+  /** null = not given; so with the phone. */
+  business: string | null;
+  phone: string | null;
   email: string | null;
   message: string | null;
   locale: string;
   createdAt: string;
   /** null = still open. */
   handledAt: string | null;
-  /** R690: the Terms of Service and DPA version (YYYY-MM-DD) accepted by sending the form; null = before R690. */
+  /** R690: the Terms of Service and DPA version (YYYY-MM-DD) accepted by sending the form, while the form asked for it; null = it didn't. */
   termsVersion: string | null;
 }
 
@@ -840,10 +863,10 @@ export interface AdminUpdateSubscriptionRequest {
   cancelAtPeriodEnd?: boolean;
 }
 
-// ---- R650: a salon's upcoming bookings, imported from a spreadsheet by the platform admin ----
+// ---- R650, R720: a salon's upcoming bookings, imported from a spreadsheet by the platform admin or the owner ----
 
-/** The file, as the admin page sends it: checked first (`commit: false`), then imported. */
-export interface AdminImportBookingsRequest {
+/** The file, as the admin page and the CMS send it: checked first (`commit: false`), then imported. */
+export interface ImportBookingsRequest {
   fileName: string;
   /** The file's bytes, base64. An .xlsx (the salon's template, or any sheet with its columns) or a UTF-8 .csv. */
   data: string;
@@ -861,12 +884,86 @@ export interface AdminImportBookingsRequest {
  */
 export type ImportRowOutcome = "ready" | "imported" | "duplicate" | "clash" | "error";
 
+/** A booking the salon's own setup rules out (a 400 from the booking path). */
+export type BookingRefusalCode =
+  | "professional_inactive"
+  | "service_not_performed"
+  | "service_inactive"
+  | "service_repeated"
+  | "service_home_only"
+  | "branch_closed"
+  | "professional_other_branch";
+
+/** The whole file can't be used. */
+export type ImportFileProblemCode =
+  | "file_missing"
+  | "file_too_big"
+  | "file_old_xls"
+  | "file_not_utf8"
+  | "file_unreadable"
+  | "file_no_sheets"
+  | "file_columns_missing"
+  | "file_no_rows"
+  | "file_too_many_rows";
+
+export type ImportProblemCode =
+  | ImportFileProblemCode
+  | BookingRefusalCode
+  | "date_missing"
+  | "date_invalid"
+  | "time_missing"
+  | "time_invalid"
+  | "customer_missing"
+  | "customer_too_long"
+  | "phone_missing"
+  | "phone_invalid"
+  | "service_missing"
+  | "notes_too_long"
+  | "in_the_past"
+  | "branch_missing"
+  | "unknown_service"
+  | "unknown_professional"
+  | "unknown_branch"
+  | "ambiguous_service"
+  | "ambiguous_professional"
+  | "ambiguous_branch"
+  | "nobody_free"
+  | "duplicate_in_file"
+  | "duplicate_in_calendar"
+  /** The import failed partway: the rows before it are in, this one isn't. */
+  | "not_imported"
+  | "clash_appointment"
+  | "clash_outside_business_hours"
+  | "clash_time_off"
+  | "clash_hold"
+  /** Anything without a code of its own; `values.reason` is the API's English text. */
+  | "other";
+
+/**
+ * R720: one thing wrong with a file or a row, by code, so the CMS can say it
+ * in the reader's language. `values` fill the text's placeholders;
+ * `file_columns_missing` lists column keys, comma-separated.
+ */
+export interface ImportProblem {
+  code: ImportProblemCode;
+  values?: Record<string, string | number>;
+}
+
+/** 400 when the file as a whole can't be used. */
+export interface ImportFileErrorResponse {
+  code: "import_file";
+  message: string;
+  problem: ImportProblem;
+}
+
 export interface ImportRowResult {
   /** The spreadsheet's own row number, to find it there. */
   row: number;
   outcome: ImportRowOutcome;
-  /** Why, for anything but ready/imported. */
+  /** Why, for anything but ready/imported — in English, for the admin page. */
   message: string | null;
+  /** The same, by code, for the CMS; empty for ready/imported. */
+  problems: ImportProblem[];
   date: string;
   time: string;
   customer: string;
@@ -875,7 +972,7 @@ export interface ImportRowResult {
   professional: string | null;
 }
 
-export interface AdminImportBookingsResponse {
+export interface ImportBookingsResponse {
   committed: boolean;
   rows: ImportRowResult[];
   counts: Record<ImportRowOutcome, number>;
@@ -1023,4 +1120,61 @@ export interface TranslateResponse {
 export interface TranslationConfigResponse {
   /** Whether texts can be translated; people's names always can. */
   available: boolean;
+}
+
+/** R730: a booking site's address (subdomain), suggested or checked. */
+export interface RegistrationAddress {
+  /** "" when nothing could be suggested. */
+  address: string;
+  state: "available" | "taken" | "reserved" | "invalid";
+}
+
+/** R730: a business owner's registration form. */
+export interface StartRegistrationRequest {
+  businessName: string;
+  subdomain: string;
+  email: string;
+  password: string;
+  phone?: string | null;
+  /** R690: the terms version (YYYY-MM-DD) the form showed; sending it is accepting it. */
+  acceptedTermsVersion: string;
+  /** The language of the emailed code. */
+  locale: CmsLang;
+}
+
+export interface StartRegistrationResponse {
+  /** Names the unfinished registration, with the code, until it expires. */
+  registrationId: string;
+  expiresAt: string;
+  /** Development without a mail provider only: the code that would have been emailed. */
+  devCode: string | null;
+}
+
+export interface ResendRegistrationCodeRequest {
+  registrationId: string;
+  locale: CmsLang;
+}
+
+/** Answered with a CmsSession: the business exists and its owner is signed in. */
+export interface ConfirmRegistrationRequest {
+  registrationId: string;
+  code: string;
+}
+
+export type RegistrationField = "businessName" | "subdomain" | "email" | "password" | "phone" | "terms";
+export type RegistrationProblem = "missing" | "invalid" | "reserved" | "taken" | "too_short" | "too_long";
+
+/** 400, or 409 when the address is taken: the field at fault, as codes the CMS words itself. */
+export interface RegistrationErrorResponse {
+  code: "registration_field";
+  field: RegistrationField;
+  reason: RegistrationProblem;
+  message: string;
+}
+
+/** 400: "wrong" can be tried again; "expired" needs a new code. */
+export interface RegistrationCodeErrorResponse {
+  code: "registration_code";
+  reason: "wrong" | "expired";
+  message: string;
 }

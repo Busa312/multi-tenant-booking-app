@@ -1,12 +1,13 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { ApiBody, ApiCookieAuth, ApiNoContentResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
+import { ApiBody, ApiCookieAuth, ApiExtraModels, ApiNoContentResponse, ApiOkResponse, ApiTags, getSchemaPath } from "@nestjs/swagger";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type {
   CmsSession,
   ForgotPasswordRequest,
   JwtClaims,
   LoginRequest,
+  LoginResponse,
   ResetPasswordRequest,
   SetPasswordRequest,
 } from "@booking/shared-types";
@@ -14,6 +15,7 @@ import { AuthService, toSession, type IssuedSession } from "./auth.service.js";
 import {
   CmsSessionDto,
   ForgotPasswordRequestDto,
+  LoginBusinessChoiceDto,
   LoginRequestDto,
   ResetPasswordRequestDto,
   SetPasswordRequestDto,
@@ -46,14 +48,21 @@ export class AuthController {
     this.cookie = sessionCookieConfig((key) => config.get<string>(key));
   }
 
-  // R330: per address here; per account inside the service
+  // R330: per address here; per account inside the service.
+  // R710: a session, or — when the email and password fit several businesses —
+  // the list to choose from, with no cookie set.
   @Post("login")
   @HttpCode(200)
   @RateLimit({ name: "login", max: 20, windowSeconds: 15 * 60 })
   @ApiBody({ type: LoginRequestDto })
-  @ApiOkResponse({ type: CmsSessionDto, description: "Sets the httpOnly session cookie" })
-  async login(@Body() body: LoginRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<CmsSession> {
-    return this.start(reply, await this.authService.login(body));
+  @ApiExtraModels(CmsSessionDto, LoginBusinessChoiceDto)
+  @ApiOkResponse({
+    schema: { oneOf: [{ $ref: getSchemaPath(CmsSessionDto) }, { $ref: getSchemaPath(LoginBusinessChoiceDto) }] },
+    description: "A session (sets the httpOnly cookie), or the businesses to choose from",
+  })
+  async login(@Body() body: LoginRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<LoginResponse> {
+    const answer = await this.authService.login(body);
+    return "businesses" in answer ? answer : this.start(reply, answer);
   }
 
   // Consumes an invite link (R50) — no JwtAuthGuard, same reasoning as

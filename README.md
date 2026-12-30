@@ -68,7 +68,8 @@ designed and built all of it: product, design, the API, three frontends and the 
   hours.
 - Push notifications when a customer books, moves or cancels online, and a list of customers who
   tend to miss visits.
-- Import existing bookings from a spreadsheet (.xlsx or CSV) when switching from another system.
+- Register a business yourself: name, email, password and an emailed code; 14 days free.
+- Import existing bookings from a spreadsheet (.xlsx or CSV) when switching from another system — the platform admin for a business, or its owner in the CMS.
 - Monthly plans paid by card, with a free trial; a saved card is charged automatically each month.
 - An embeddable widget (plain TypeScript, plus React components) that puts the booking flow on a
   business's own website.
@@ -171,9 +172,8 @@ pnpm db:seed                        # sample businesses
 pnpm dev                            # API :3001 · CMS :5173 · booking sites :3000 · marketing :4321
 ```
 
-Then sign in to the CMS at <http://localhost:5173> as `owner@salon.local` / `password123`
-(business address `salon`), and open that business's booking site at
-<http://salon.localhost:3000>. Without SMS keys, the confirmation code is shown on screen, and
+Then sign in to the CMS at <http://localhost:5173> as `owner@salon.local` / `password123`,
+and open that business's booking site at <http://salon.localhost:3000>. Without SMS keys, the confirmation code is shown on screen, and
 emailed links are written to the API log.
 
 | Command | |

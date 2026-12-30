@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import type { BookingConflictResponse, VisitPlace } from "@booking/shared-types";
+import { BookingRefusedException } from "./booking-refused.exception.js";
 import { Prisma } from "../../generated/prisma/index.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { TenantContextService } from "../tenant/tenant-context.service.js";
@@ -89,8 +90,12 @@ export class BookingService {
     return this.prisma.forTenant((tx) => this.createIn(tx, input));
   }
 
-  /** A staff booking inside the caller's transaction — R650's import runs many in one. */
-  async createIn(tx: Prisma.TransactionClient, input: CreateBookingInput): Promise<BookingResult> {
+  /**
+   * A staff booking inside the caller's transaction, as R650's import makes them.
+   * `lockDay: false` only for a transaction that will be rolled back: it writes
+   * nothing, so it has no reason to make customers booking that day wait (R260).
+   */
+  async createIn(tx: Prisma.TransactionClient, input: CreateBookingInput, options: { lockDay?: boolean } = {}): Promise<BookingResult> {
     const { tenantId } = this.tenantContext.current;
     const userName = requireText(input.userName, "userName");
     const phoneNumber = requireText(input.phoneNumber, "phoneNumber");
@@ -112,7 +117,7 @@ export class BookingService {
     const endAt = new Date(startAt.getTime() + totalDurationMinutes(lines) * 60_000);
 
     // R260: checked behind the day's lock, so a concurrent booking can't slip in
-    await lockBookingDay(tx, tenantId, input.date);
+    if (options.lockDay ?? true) await lockBookingDay(tx, tenantId, input.date);
     await this.assertBookable(tx, {
       tenantId,
       phoneNumber,
@@ -407,7 +412,7 @@ export class BookingService {
       throw new NotFoundException("Professional not found");
     }
     if (!professional.isActive && !options.allowInactiveProfessional) {
-      throw new BadRequestException(`${professional.name} is deactivated and can't take new bookings`);
+      throw new BookingRefusedException("professional_inactive", { professional: professional.name }, `${professional.name} is deactivated and can't take new bookings`);
     }
 
     const assignments = await tx.serviceProfessional.findMany({
@@ -418,7 +423,11 @@ export class BookingService {
 
     const missing = lines.find((line) => !performed.has(line.serviceId));
     if (missing) {
-      throw new BadRequestException(`${professional.name} doesn't perform "${missing.name}"`);
+      throw new BookingRefusedException(
+        "service_not_performed",
+        { professional: professional.name, service: missing.name },
+        `${professional.name} doesn't perform "${missing.name}"`,
+      );
     }
 
     return { name: professional.name, locationId: professional.locationId };
@@ -478,7 +487,7 @@ export class BookingService {
     }
 
     if (!location.isActive && options.currentLocationId !== location.id) {
-      throw new BadRequestException(`${location.name} is closed and can't take new bookings`);
+      throw new BookingRefusedException("branch_closed", { branch: location.name }, `${location.name} is closed and can't take new bookings`);
     }
 
     // Skipped only when neither side of the pairing is being changed: the
@@ -496,7 +505,11 @@ export class BookingService {
       professional.locationId !== null &&
       professional.locationId !== location.id
     ) {
-      throw new BadRequestException(`${professional.name} doesn't work at ${location.name}`);
+      throw new BookingRefusedException(
+        "professional_other_branch",
+        { professional: professional.name, branch: location.name },
+        `${professional.name} doesn't work at ${location.name}`,
+      );
     }
 
     return location.id;
