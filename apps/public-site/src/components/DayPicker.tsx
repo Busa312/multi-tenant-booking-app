@@ -3,46 +3,40 @@
 import { useState } from "react";
 import { DATE_NAMES } from "@/i18n/dates";
 import { isLocale, type Translate } from "@/i18n/locales";
-import { addDays, formatDay } from "@/lib/tenant-time";
+import { hasEarlierWeek, hasLaterWeek, shiftWeeks, weekDays, weekStart } from "@/lib/day-weeks";
+import { formatDay } from "@/lib/tenant-time";
 import { MonthCalendar } from "./MonthCalendar";
 
 interface DayPickerProps {
   /** The chosen day, "YYYY-MM-DD" on the salon's calendar. */
   date: string;
   today: string;
+  /** R280: the first day that can be booked online. */
+  earliestDate: string;
   /** R290: the last day that can be booked online. */
   lastDate: string;
   timezone: string;
   locale: string;
   onPick: (date: string) => void;
-  /** Days the business is closed (by its hours; today once it has closed) — greyed out, not pickable. */
+  /** Days with nothing to book (closed by its hours; today once it has closed; sooner than its notice, R280) — greyed out, not pickable. */
   isClosed?: (date: string) => boolean;
   t: Translate;
 }
 
-const WEEK = 7;
 const NAV = "btn btn-circle btn-ghost text-xl";
-
-/** Whole days from one calendar date to another (both parse as UTC midnight). */
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
-}
 
 // A week of days at a time, counted from today, so any day in the next week is
 // one tap away and the arrows move a week rather than a day. The day's name
 // opens a month calendar for a day further out; picking one folds it away.
 // Used wherever a time is picked: the booking wizard and the reschedule dialog.
-export function DayPicker({ date, today, lastDate, timezone, locale, onPick, isClosed = () => false, t }: DayPickerProps) {
+export function DayPicker({ date, today, earliestDate, lastDate, timezone, locale, onPick, isClosed = () => false, t }: DayPickerProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const names = DATE_NAMES[isLocale(locale) ? locale : "en"];
-  const start = addDays(today, Math.floor(Math.max(0, daysBetween(today, date)) / WEEK) * WEEK);
-  const days = Array.from({ length: WEEK }, (_, index) => addDays(start, index));
+  const start = weekStart(date, today);
+  const days = weekDays(start);
 
   // Same weekday in the neighbouring week, kept inside what can be booked.
-  const shift = (weeks: number) => {
-    const target = addDays(date, weeks * WEEK);
-    onPick(target < today ? today : target > lastDate ? lastDate : target);
-  };
+  const shift = (weeks: number) => onPick(shiftWeeks(date, weeks, earliestDate, lastDate));
 
   return (
     <div className="flex flex-col gap-2">
@@ -52,7 +46,7 @@ export function DayPicker({ date, today, lastDate, timezone, locale, onPick, isC
           type="button"
           className={`${NAV} ${calendarOpen ? "invisible" : ""}`}
           onClick={() => shift(-1)}
-          disabled={start <= today}
+          disabled={!hasEarlierWeek(start, earliestDate)}
           aria-label={t("booking.time.previousWeek")}
         >
           ‹
@@ -97,7 +91,7 @@ export function DayPicker({ date, today, lastDate, timezone, locale, onPick, isC
           type="button"
           className={`${NAV} ${calendarOpen ? "invisible" : ""}`}
           onClick={() => shift(1)}
-          disabled={addDays(start, WEEK) > lastDate}
+          disabled={!hasLaterWeek(start, lastDate)}
           aria-label={t("booking.time.nextWeek")}
         >
           ›

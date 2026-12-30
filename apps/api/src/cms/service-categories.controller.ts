@@ -19,7 +19,7 @@ import {
   ServiceCategoryDto,
   UpdateServiceCategoryRequestDto,
 } from "../common/dto.js";
-import { enabledLocalesOf, validateLocalizedText } from "../common/i18n-validation.js";
+import { enabledLocalesOf, validateAutoTranslated, validateLocalizedText } from "../common/i18n-validation.js";
 import { RevalidationService } from "./revalidation.service.js";
 import { categoryIdIn, nextServicePosition, validateOrder } from "./service-order.js";
 
@@ -66,12 +66,15 @@ export class ServiceCategoriesController {
     const { tenantId } = this.tenantContext.current;
     const name = validateName(body?.name);
     const category = await this.prisma.forTenant(async (tx) => {
+      const locales = await this.enabledLocales(tx, tenantId);
       const { _max } = await tx.serviceCategory.aggregate({ where: { tenantId }, _max: { position: true } });
       return tx.serviceCategory.create({
         data: {
           tenantId,
           name,
-          nameI18n: validateLocalizedText(body?.nameI18n, "nameI18n", await this.enabledLocales(tx, tenantId)),
+          nameI18n: validateLocalizedText(body?.nameI18n, "nameI18n", locales),
+          // R700
+          autoTranslated: validateAutoTranslated(body?.autoTranslated, ["name"], locales),
           // A new category goes last.
           position: (_max.position ?? -1) + 1,
         },
@@ -92,8 +95,11 @@ export class ServiceCategoriesController {
       await categoryIdIn(tx, tenantId, id);
       const data: Prisma.ServiceCategoryUpdateInput = {};
       if (body?.name !== undefined) data.name = validateName(body.name);
-      if (body?.nameI18n !== undefined) {
-        data.nameI18n = validateLocalizedText(body.nameI18n, "nameI18n", await this.enabledLocales(tx, tenantId));
+      if (body?.nameI18n !== undefined || body?.autoTranslated !== undefined) {
+        const locales = await this.enabledLocales(tx, tenantId);
+        if (body.nameI18n !== undefined) data.nameI18n = validateLocalizedText(body.nameI18n, "nameI18n", locales);
+        // R700
+        data.autoTranslated = validateAutoTranslated(body.autoTranslated, ["name"], locales);
       }
       return tx.serviceCategory.update({ where: { id, tenantId }, data });
     });

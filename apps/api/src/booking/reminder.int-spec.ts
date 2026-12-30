@@ -83,7 +83,7 @@ describe("Reminders (integration)", () => {
 
     expect(results.reduce((sum, sent) => sum + sent, 0)).toBe(1);
     expect(sendReminder).toHaveBeenCalledTimes(1);
-    expect(sendReminder.mock.calls[0]?.[1]).toMatch(/^Reminder: .+ 08:00\. Confirm or cancel: https:\/\/it-remind-[a-z0-9-]+\.book-it\.test\/m\//);
+    expect(sendReminder.mock.calls[0]?.[1]).toMatch(/^Reminder: .+ 08:00\. Please confirm: https:\/\/it-remind-[a-z0-9-]+\.book-it\.test\/m\//);
 
     const row = await owner.appointment.findUniqueOrThrow({ where: { id: appointmentId }, include: { visit: true } });
     expect(row.reminderSentAt).toEqual(now);

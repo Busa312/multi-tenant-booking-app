@@ -30,8 +30,9 @@ export default async function HomePage({ params }: { params: { locale: string } 
 
   return (
     <div className="flex flex-col gap-20 sm:gap-28">
-      {/* A product page's opening: the salon's words, large and centered, and one clear action. */}
-      <div className="flex flex-col items-center gap-9 pt-4 text-center sm:pt-8">
+      {/* A product page's opening: the salon's words, large and centered, and one clear action.
+          On desktop it reaches past the page's column, so a long title takes fewer lines. */}
+      <div className="flex flex-col items-center gap-9 pt-4 text-center sm:pt-8 lg:-mx-28 xl:-mx-36">
         <TenantIntro
           // The salon's name above its own title, unless the title already says it (in any language).
           eyebrow={titleNamesSalon(context) ? null : context.tenant.name}
@@ -57,6 +58,8 @@ export default async function HomePage({ params }: { params: { locale: string } 
         otherLabel={context.t("home.otherServices")}
         minutesLabel={(count) => context.t("home.minutes", { count })}
         bookLabel={context.t("home.bookService")}
+        moreLabel={context.t("home.viewMore")}
+        lessLabel={context.t("home.viewLess")}
         priceLabel={(service) => priceText(context.t, service.price, service.priceFrom)}
         href={context.href}
         text={context.text}

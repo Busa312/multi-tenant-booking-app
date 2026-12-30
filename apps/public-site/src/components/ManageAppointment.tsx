@@ -6,7 +6,7 @@ import { localized } from "@booking/shared-types";
 import type { Visit } from "@booking/shared-types";
 import { translator, type Locale, type Messages } from "@/i18n/locales";
 import { cancelBooking, confirmBooking, rescheduleBooking } from "@/lib/actions";
-import { addDays, formatInstant, todayInTimezone } from "@/lib/tenant-time";
+import { addDays, earliestBookableDate, formatInstant, todayInTimezone } from "@/lib/tenant-time";
 import { PAGE_HEADING, SUMMARY, SUMMARY_ROW, SUMMARY_TERM } from "@/lib/wizardClasses";
 import { RescheduleDialog } from "./RescheduleDialog";
 import { VisitPlan } from "./VisitPlan";
@@ -23,6 +23,8 @@ interface ManageAppointmentProps {
   /** R300: online changes stop this many hours before the visit. */
   changeCutoffHours: number;
   /** R290 */
+  /** R280 */
+  minNoticeMinutes: number;
   maxAdvanceDays: number;
   /** R440: false = never name who will do the job. */
   showProfessionals: boolean;
@@ -36,6 +38,7 @@ export function ManageAppointment({
   defaultLocale,
   messages,
   changeCutoffHours,
+  minNoticeMinutes,
   maxAdvanceDays,
   showProfessionals,
 }: ManageAppointmentProps) {
@@ -215,6 +218,7 @@ export function ManageAppointment({
           visit={current}
           token={token}
           timezone={timezone}
+          earliestDate={earliestBookableDate(minNoticeMinutes, timezone)}
           lastDate={addDays(todayInTimezone(timezone), maxAdvanceDays)}
           locale={locale}
           onConfirm={reschedule}

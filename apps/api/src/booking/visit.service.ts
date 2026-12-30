@@ -10,6 +10,7 @@ import { phoneKey } from "../common/phone-key.js";
 import { AvailabilityService, type VisitUnitSpec } from "./availability.service.js";
 import { BookingService, requireText } from "./booking.service.js";
 import { lockBookingDay } from "./booking-lock.js";
+import { isBeforeCutoff } from "./booking-rules.js";
 import { hashToken, issueToken, linkExpiresAt } from "./magic-link.js";
 import { HOLD_MAX_LIVE_PER_TENANT, HOLD_MINUTES } from "./slot-hold.js";
 import { resolveServiceLines, totalPrice, type ResolvedServiceLine } from "./service-lines.js";
@@ -548,7 +549,7 @@ export class VisitService {
     const live = visit.appointments.filter((appointment) => appointment.status !== "cancelled");
     const first = live[0];
     if (!first) return;
-    if (Date.now() >= first.startAt.getTime() - changeCutoffHours * 3_600_000) {
+    if (!isBeforeCutoff(first.startAt, changeCutoffHours, new Date())) {
       throw new ForbiddenException({
         code: "change_cutoff",
         message: "This booking can no longer be changed online. Please contact the salon.",

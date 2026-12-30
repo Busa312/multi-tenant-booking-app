@@ -14,6 +14,8 @@ interface RescheduleDialogProps {
   /** The visit's link token (unchanged by a reschedule). */
   token: string;
   timezone: string;
+  /** R280: the first day that can still be moved to. */
+  earliestDate: string;
   /** R290 */
   lastDate: string;
   locale: string;
@@ -22,8 +24,11 @@ interface RescheduleDialogProps {
   t: Translate;
 }
 
-export function RescheduleDialog({ visit, token, timezone, lastDate, locale, onConfirm, onClose, t }: RescheduleDialogProps) {
-  const [date, setDate] = useState(() => dateStringInTimezone(new Date(visit.startAt), timezone));
+export function RescheduleDialog({ visit, token, timezone, earliestDate, lastDate, locale, onConfirm, onClose, t }: RescheduleDialogProps) {
+  const [date, setDate] = useState(() => {
+    const visitDay = dateStringInTimezone(new Date(visit.startAt), timezone);
+    return visitDay < earliestDate ? earliestDate : visitDay;
+  });
   const [slots, setSlots] = useState<VisitSlot[] | null>(null);
   const [startAt, setStartAt] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -90,6 +95,7 @@ export function RescheduleDialog({ visit, token, timezone, lastDate, locale, onC
         <DayPicker
           date={date}
           today={today}
+          earliestDate={earliestDate}
           lastDate={lastDate}
           timezone={timezone}
           locale={locale}
@@ -97,6 +103,7 @@ export function RescheduleDialog({ visit, token, timezone, lastDate, locale, onC
             setStartAt(null);
             setDate(picked);
           }}
+          isClosed={(day) => day < earliestDate}
           t={t}
         />
 

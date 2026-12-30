@@ -2,6 +2,7 @@ import { Prisma } from "../../generated/prisma/index.js";
 import {
   serializeAppointment,
   serializeAppointmentSummary,
+  serializeAutoTranslated,
   serializeProfessional,
   serializeService,
   serializeTenant,
@@ -115,6 +116,7 @@ describe("serializeProfessional", () => {
       id: "pppppppp-pppp-pppp-pppp-pppppppppppp",
       tenantId: TENANT_ID,
       nameI18n: null,
+      autoTranslated: null,
       locationId: null,
       name: "Levan",
       isActive: false,
@@ -141,6 +143,7 @@ describe("serializeService", () => {
     nameI18n: null,
     description: null,
     descriptionI18n: null,
+    autoTranslated: null,
     durationMinutes: 30,
     price,
     priceFrom: false,
@@ -438,5 +441,20 @@ describe("serializeVisit", () => {
 
   it("never exposes the token hash", () => {
     expect(JSON.stringify(serializeVisit(visit([colour])))).not.toContain("deadbeef");
+  });
+});
+
+// R700
+describe("serializeAutoTranslated", () => {
+  it("sends what is stored, and {} for null", () => {
+    const stored = { name: { from: "ka", auto: ["en"] } };
+    expect(serializeAutoTranslated(stored)).toEqual(stored);
+    expect(serializeAutoTranslated(null)).toEqual({});
+  });
+
+  it("drops what it doesn't recognise instead of failing the page", () => {
+    expect(serializeAutoTranslated({ name: ["ka"], description: { from: 3, auto: [1, "ru"] } })).toEqual({
+      description: { from: null, auto: ["ru"] },
+    });
   });
 });

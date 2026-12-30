@@ -50,6 +50,7 @@ export default async function ManagePage({ params }: { params: { locale: string;
       defaultLocale={context.defaultLocale}
       messages={getMessages(context.locale)}
       changeCutoffHours={context.tenant.changeCutoffHours}
+      minNoticeMinutes={context.tenant.minBookingNoticeMinutes}
       maxAdvanceDays={context.tenant.maxBookingAdvanceDays}
       showProfessionals={context.tenant.customersChooseProfessional}
     />

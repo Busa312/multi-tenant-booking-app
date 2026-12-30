@@ -23,6 +23,11 @@ export function todayInTimezone(timezone: string): string {
   return dateStringInTimezone(new Date(), timezone);
 }
 
+/** R280: the first day that can still be booked online, given the salon's minimum notice. */
+export function earliestBookableDate(minNoticeMinutes: number, timezone: string): string {
+  return dateStringInTimezone(new Date(Date.now() + minNoticeMinutes * 60_000), timezone);
+}
+
 export function addDays(date: string, days: number): string {
   const [year, month, day] = date.split("-").map(Number);
   const at = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, 12));

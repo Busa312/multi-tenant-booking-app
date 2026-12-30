@@ -20,6 +20,8 @@
     "minutes": "{count} min on average",
     "book": "Book an appointment",
     "bookService": "Book",
+    "viewMore": "View more",
+    "viewLess": "View less",
     "selectAndBook": "Book {count} selected",
     "defaultTitle": "Book an appointment at {name}",
     "defaultDescription": "See what's available and book online at {name}.",
@@ -82,7 +84,7 @@
       "calendar": "Show the calendar",
       "previousMonth": "Previous month",
       "nextMonth": "Next month",
-      "closed": "Closed"
+      "closed": "Not available"
     },
     "details": {
       "heading": "Your details",

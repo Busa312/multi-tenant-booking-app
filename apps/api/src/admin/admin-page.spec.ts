@@ -1,4 +1,6 @@
 import { adminPageCsp, renderAdminPage } from "./admin-page.js";
+import { suggestSubdomainScript } from "./subdomain-suggestion.js";
+import { tenantFilterScript } from "./tenant-filter.js";
 
 const config = { cmsUrl: "https://cms.example.ge", siteBaseDomain: "example.ge", siteProtocol: "https" as const, mailConfigured: true };
 
@@ -40,6 +42,23 @@ describe("admin page", () => {
     }
     expect(html).toContain('id="tenants-pager"');
     expect(html).toContain('id="contacts-pager"');
+  });
+
+  // R430
+  it("can search and filter the salons, by the rule in tenant-filter", () => {
+    const html = renderAdminPage("n", config);
+    for (const id of ["filter-search", "filter-state", "filter-setup", "filter-plan", "filter-clear"]) {
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(html).toContain(tenantFilterScript);
+  });
+
+  // R580
+  it("creates a salon from a contact request, and marks the request handled", () => {
+    const html = renderAdminPage("n", config);
+    expect(html).toContain("createFrom(request)");
+    expect(html).toContain("requestDone(source)");
+    expect(html).toContain(suggestSubdomainScript);
   });
 
   // R550

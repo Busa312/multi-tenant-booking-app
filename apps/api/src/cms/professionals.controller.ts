@@ -31,8 +31,8 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import { RolesGuard } from "../auth/guards/roles.guard.js";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { issueInviteToken } from "../auth/invite-token.js";
-import { serializeProfessional } from "../common/serializers.js";
-import { enabledLocalesOf, validateLocalizedText } from "../common/i18n-validation.js";
+import { serializeAutoTranslated, serializeProfessional } from "../common/serializers.js";
+import { enabledLocalesOf, validateAutoTranslated, validateLocalizedText } from "../common/i18n-validation.js";
 import {
   CreateProfessionalRequestDto,
   InviteProfessionalRequestDto,
@@ -54,6 +54,7 @@ function toSummary(p: ProfessionalWithRelations): ProfessionalSummary {
   const cmsLoginStatus: CmsLoginStatus = !p.tenantUser ? "none" : p.tenantUser.inviteTokenHash ? "invited" : "active";
   return {
     ...serializeProfessional(p),
+    autoTranslated: serializeAutoTranslated(p.autoTranslated),
     serviceIds: p.serviceProfessionals.map((sp) => sp.serviceId),
     cmsLoginStatus,
     cmsLoginActive: p.tenantUser?.isActive ?? null,
@@ -98,6 +99,8 @@ export class ProfessionalsController {
           tenantId,
           name: body.name,
           nameI18n: validateLocalizedText(body.nameI18n, "nameI18n", locales),
+          // R700
+          autoTranslated: validateAutoTranslated(body.autoTranslated, ["name"], locales),
           // R180: null (the default) means they work at every location
 
           locationId: body.locationId ?? null,
@@ -120,13 +123,16 @@ export class ProfessionalsController {
   @ApiOkResponse({ type: ProfessionalSummaryDto })
   async update(@Param("id") id: string, @Body() body: UpdateProfessionalRequest): Promise<ProfessionalSummary> {
     const { tenantId } = this.tenantContext.current;
-    const { serviceIds, locationId, nameI18n, ...rest } = body;
+    const { serviceIds, locationId, nameI18n, autoTranslated, ...rest } = body;
 
     const professional = await this.prisma.forTenant(async (tx) => {
-      const translations =
-        nameI18n === undefined
-          ? {}
-          : { nameI18n: validateLocalizedText(nameI18n, "nameI18n", await this.enabledLocales(tx, tenantId)) };
+      const translations: Prisma.ProfessionalUncheckedUpdateInput = {};
+      if (nameI18n !== undefined || autoTranslated !== undefined) {
+        const locales = await this.enabledLocales(tx, tenantId);
+        if (nameI18n !== undefined) translations.nameI18n = validateLocalizedText(nameI18n, "nameI18n", locales);
+        // R700
+        translations.autoTranslated = validateAutoTranslated(autoTranslated, ["name"], locales);
+      }
       if (locationId !== undefined) {
         await this.assertLocation(tx, tenantId, locationId);
       }

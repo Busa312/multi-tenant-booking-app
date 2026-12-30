@@ -60,6 +60,7 @@ export const ICON_NAMES = [
   "south_east",
   "space_dashboard",
   "storefront",
+  "translate",
   "undo",
   "update",
   "visibility",

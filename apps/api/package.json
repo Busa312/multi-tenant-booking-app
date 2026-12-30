@@ -13,7 +13,7 @@
     "test:integration": "jest -c jest.integration.config.js",
     "test:cov": "jest --coverage",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate": "prisma migrate deploy && prisma generate",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "ts-node prisma/seed.ts",
     "admin:hash": "node scripts/admin-password-hash.mjs"

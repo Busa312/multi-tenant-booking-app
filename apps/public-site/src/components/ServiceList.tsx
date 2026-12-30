@@ -13,6 +13,9 @@ interface ServiceListProps {
   otherLabel: string;
   minutesLabel: (count: number) => string;
   bookLabel: string;
+  /** For descriptions longer than two lines. */
+  moreLabel: string;
+  lessLabel: string;
   /** R520: "45 ₾" or "from 45 ₾". */
   priceLabel: (service: Service) => string;
   href: (path: string) => string;
@@ -30,6 +33,8 @@ export function ServiceList({
   otherLabel,
   minutesLabel,
   bookLabel,
+  moreLabel,
+  lessLabel,
   priceLabel,
   href,
   text,
@@ -60,6 +65,8 @@ export function ServiceList({
                       service={service}
                       minutesLabel={minutesLabel}
                       bookLabel={bookLabel}
+                      moreLabel={moreLabel}
+                      lessLabel={lessLabel}
                       price={priceLabel(service)}
                       href={href}
                       text={text}

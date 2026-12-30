@@ -18,9 +18,9 @@ import { TenantContextService } from "../tenant/tenant-context.service.js";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard.js";
 import { RolesGuard } from "../auth/guards/roles.guard.js";
 import { Roles } from "../auth/decorators/roles.decorator.js";
-import { serializeLocation } from "../common/serializers.js";
+import { serializeAutoTranslated, serializeLocation } from "../common/serializers.js";
 import { CreateLocationRequestDto, LocationSummaryDto, UpdateLocationRequestDto } from "../common/dto.js";
-import { enabledLocalesOf, validateLocalizedText, LOCALIZED_NAME_MAX } from "../common/i18n-validation.js";
+import { enabledLocalesOf, validateAutoTranslated, validateLocalizedText, LOCALIZED_NAME_MAX } from "../common/i18n-validation.js";
 import { BillingService } from "../billing/billing.service.js";
 import { RevalidationService } from "./revalidation.service.js";
 
@@ -33,9 +33,13 @@ const LOCATION_SUMMARY_INCLUDE = {
 
 type LocationWithRelations = Prisma.LocationGetPayload<{ include: typeof LOCATION_SUMMARY_INCLUDE }>;
 
+/** R700: the fields a machine may have translated. */
+const TRANSLATED_FIELDS = ["name", "addressLine", "city"];
+
 function toSummary(l: LocationWithRelations): LocationSummary {
   return {
     ...serializeLocation(l),
+    autoTranslated: serializeAutoTranslated(l.autoTranslated),
     professionalIds: l.professionals.map((p) => p.id),
     hasAppointmentHistory: l._count.appointments > 0,
   };
@@ -145,6 +149,7 @@ export class LocationsController {
           addressLineI18n: validateLocalizedText(body.addressLineI18n, "addressLineI18n", locales),
           city: optionalText(body.city),
           cityI18n: validateLocalizedText(body.cityI18n, "cityI18n", locales),
+          autoTranslated: validateAutoTranslated(body.autoTranslated, TRANSLATED_FIELDS, locales),
           phone: optionalText(body.phone),
           ...coordinates,
           position,
@@ -188,6 +193,9 @@ export class LocationsController {
       }
       if (body.cityI18n !== undefined) {
         data.cityI18n = validateLocalizedText(body.cityI18n, "cityI18n", locales);
+      }
+      if (body.autoTranslated !== undefined) {
+        data.autoTranslated = validateAutoTranslated(body.autoTranslated, TRANSLATED_FIELDS, locales);
       }
       if (body.phone !== undefined) {
         data.phone = optionalText(body.phone);

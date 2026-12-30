@@ -3,7 +3,7 @@
  * a consumer — the localization fallback rule (i18n.ts) and the color
  * validation/contrast helpers (colors.ts). Both are imported at *runtime* by
  * apps/cms and apps/public-site, so a regression here is a regression in two
- * apps at once, and neither app has a test runner yet.
+ * apps at once.
  *
  * `.cjs` pins this file to CommonJS explicitly, whatever the package's `"type"`.
  * The package is deliberately *not* `"type": "module"`: apps/api resolves it with

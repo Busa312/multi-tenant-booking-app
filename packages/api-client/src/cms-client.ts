@@ -57,7 +57,10 @@ import type {
   ReorderServicesRequest,
   PushConfigResponse,
   SavePushSubscriptionRequest,
-  DeletePushSubscriptionRequest
+  DeletePushSubscriptionRequest,
+  TranslateRequest,
+  TranslateResponse,
+  TranslationConfigResponse,
 } from "@booking/shared-types";
 import { HttpClient, type ApiClientOptions } from "./http";
 
@@ -183,6 +186,15 @@ export class CmsApiClient {
 
   reorderServiceCategories(payload: ReorderServiceCategoriesRequest) {
     return this.http.put<ServiceCategory[]>("/cms/service-categories/order", payload);
+  }
+
+  // R700
+  getTranslationConfig() {
+    return this.http.get<TranslationConfigResponse>("/cms/translations/config");
+  }
+
+  translate(payload: TranslateRequest) {
+    return this.http.post<TranslateResponse>("/cms/translations", payload);
   }
 
   listProfessionals() {

@@ -15,7 +15,15 @@ describe("reminderText", () => {
 
   it("uses the full wording for an ordinary address", () => {
     const url = link("aura.book-it.ge");
-    expect(reminderText(START, "Asia/Tbilisi", url)).toBe(`Reminder: Tue 24 Nov 11:45. Confirm or cancel: ${url}`);
+    expect(reminderText(START, "Asia/Tbilisi", url, true)).toBe(`Reminder: Tue 24 Nov 11:45. Confirm or cancel: ${url}`);
+  });
+
+  // R300
+  it("doesn't offer to cancel once it's too late to, in any wording", () => {
+    expect(reminderText(START, "Asia/Tbilisi", link("aura.book-it.ge"), false)).toMatch(/^Reminder: Tue 24 Nov 11:45\. Please confirm: https:/);
+    for (let length = 1; length <= 66; length += 1) {
+      expect(reminderText(START, "Asia/Tbilisi", link(`${"s".repeat(length)}.bukme.website`), false)).not.toMatch(/cancel/i);
+    }
   });
 
   it.each([
@@ -25,7 +33,8 @@ describe("reminderText", () => {
   ])("fits one GSM-7 part for %s, link intact", (_label, host) => {
     expect(host.length).toBeLessThanOrEqual(80);
     const url = link(host);
-    const text = reminderText(START, "Asia/Tbilisi", url);
+    const text = reminderText(START, "Asia/Tbilisi", url, true);
+    expect(smsParts(reminderText(START, "Asia/Tbilisi", url, false))).toBe(1);
     expect(smsParts(text)).toBe(1);
     expect(text.length).toBeLessThanOrEqual(160);
     expect(text).toContain(url);
@@ -35,6 +44,6 @@ describe("reminderText", () => {
   });
 
   it("shortens the wording, not the link, as the address grows", () => {
-    expect(reminderText(START, "Asia/Tbilisi", link(`${"s".repeat(66)}.bukme.website`))).toMatch(/^Visit Tue 24 Nov 11:45: https:/);
+    expect(reminderText(START, "Asia/Tbilisi", link(`${"s".repeat(66)}.bukme.website`), true)).toMatch(/^Visit Tue 24 Nov 11:45: https:/);
   });
 });

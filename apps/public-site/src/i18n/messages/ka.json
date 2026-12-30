@@ -20,6 +20,8 @@
     "minutes": "საშუალოდ {count} წთ",
     "book": "დაჯავშნეთ ვიზიტი",
     "bookService": "დაჯავშნა",
+    "viewMore": "მეტის ნახვა",
+    "viewLess": "ნაკლების ნახვა",
     "selectAndBook": "დაჯავშნე არჩეული ({count})",
     "defaultTitle": "დაჯავშნეთ ვიზიტი — {name}",
     "defaultDescription": "იხილეთ თავისუფალი დრო და დაჯავშნეთ ონლაინ — {name}.",
@@ -82,7 +84,7 @@
       "calendar": "კალენდრის ჩვენება",
       "previousMonth": "წინა თვე",
       "nextMonth": "შემდეგი თვე",
-      "closed": "დაკეტილია"
+      "closed": "მიუწვდომელია"
     },
     "details": {
       "heading": "თქვენი მონაცემები",

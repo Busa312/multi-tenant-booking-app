@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import type { LocalizedText } from "@booking/shared-types";
+import type { AutoTranslated, LocalizedText } from "@booking/shared-types";
 import { Prisma } from "../../generated/prisma/index.js";
 
 // R160: validation and normalisation for the `*_i18n` JSONB columns
@@ -51,6 +51,39 @@ export function validateLocalizedText(
   }
 
   return Object.keys(pruned).length > 0 ? pruned : Prisma.DbNull;
+}
+
+/**
+ * R700: per translatable field of a row, the language it was written in and the
+ * ones a machine wrote — the site's main language can be either, since an owner
+ * may write in another one first. Anything that isn't one of the row's fields or the site's languages is
+ * dropped. `undefined` (not sent) leaves the stored value alone.
+ */
+export function validateAutoTranslated(
+  value: unknown,
+  fields: readonly string[],
+  enabledLocales: string[],
+): AutoTranslated | typeof Prisma.DbNull | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return Prisma.DbNull;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new BadRequestException("autoTranslated must be an object keyed by field");
+  }
+  const kept: AutoTranslated = {};
+  for (const field of fields) {
+    const sent = (value as Record<string, unknown>)[field];
+    if (sent === undefined) continue;
+    const { from, auto } = (sent ?? {}) as { from?: unknown; auto?: unknown };
+    if (!Array.isArray(auto) || (from !== null && typeof from !== "string")) {
+      throw new BadRequestException(`autoTranslated.${field} must be { from: locale | null, auto: locale[] }`);
+    }
+    const known = {
+      from: enabledLocales.find((locale) => locale === from) ?? null,
+      auto: enabledLocales.filter((locale) => auto.includes(locale)),
+    };
+    if (known.from !== null || known.auto.length > 0) kept[field] = known;
+  }
+  return Object.keys(kept).length > 0 ? kept : Prisma.DbNull;
 }
 
 export function enabledLocalesOf(configJson: unknown): string[] {

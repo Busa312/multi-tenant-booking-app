@@ -1,4 +1,5 @@
-import { LOCALES, useI18n } from "../i18n/I18nContext.js";
+import { useI18n } from "../i18n/I18nContext.js";
+import { contentLocaleName } from "../lib/contentLocaleName.js";
 import { Select } from "./ui/index.js";
 
 interface ContentLocaleSelectProps {
@@ -19,9 +20,6 @@ export function ContentLocaleSelect({ locales, value, onChange, className }: Con
   const { t } = useI18n();
   if (locales.length < 2) return null;
 
-  // Endonyms, as in the CMS's own language picker; an unknown code shows as itself.
-  const name = (code: string) => LOCALES.find((locale) => locale.code === code)?.label ?? code.toUpperCase();
-
   return (
     <Select
       size="sm"
@@ -29,7 +27,7 @@ export function ContentLocaleSelect({ locales, value, onChange, className }: Con
       ariaLabel={t("common.contentLanguage")}
       value={value}
       onChange={onChange}
-      options={locales.map((code) => ({ value: code, label: name(code) }))}
+      options={locales.map((code) => ({ value: code, label: contentLocaleName(code) }))}
     />
   );
 }
